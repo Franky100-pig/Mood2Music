@@ -64,6 +64,8 @@ No audio handy? Test the mapping path only:
 
 Opens <http://127.0.0.1:8787> — a local single-page app:
 
+![Mood2Music web app](docs/web-app.png)
+
 - click the big button, speak, click again (or upload an audio file)
 - see the ASR text, detected emotion, valence/arousal, BPM / key and caption
 - click a different emotion chip to override the mapping
