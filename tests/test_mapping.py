@@ -11,6 +11,7 @@ from m2m.mapping import map_emotion
 ACE_KEYS = {
     "task_type", "caption", "lyrics", "instrumental", "vocal_language",
     "duration", "bpm", "keyscale", "seed", "use_random_seed", "thinking",
+    "use_cot_metas", "use_cot_caption", "use_cot_lyrics", "use_cot_language",
     "inference_steps", "audio_format", "batch_size", "save_dir",
 }
 

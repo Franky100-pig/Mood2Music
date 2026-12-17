@@ -26,8 +26,12 @@ keyscale = "{keyscale}"
 seed = {seed}
 use_random_seed = {use_random_seed}
 thinking = {thinking}
+use_cot_metas = false
+use_cot_caption = false
+use_cot_lyrics = false
+use_cot_language = false
 inference_steps = 8
-audio_format = "mp3"
+audio_format = "flac"
 batch_size = 1
 save_dir = "{save_dir}"
 """

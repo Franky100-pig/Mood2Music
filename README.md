@@ -13,7 +13,7 @@ voice.wav ──► SenseVoiceSmall (ONNX, CPU) ──► 7 emotion labels
                                     (bpm / keyscale / caption prompt)
                                               │
                                               ▼
-                                  ACE-Step 1.5 (local) ──► instrumental .mp3
+                                  ACE-Step 1.5 (local) ──► instrumental .flac
 ```
 
 ## Status
