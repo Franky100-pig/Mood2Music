@@ -56,6 +56,35 @@ No audio handy? Test the mapping path only:
 .venv/bin/python -m m2m.cli --label ANGRY
 ```
 
+## Web app (one command)
+
+```bash
+./run_web.sh
+```
+
+Opens <http://127.0.0.1:8787> — a local single-page app:
+
+- click the big button, speak, click again (or upload an audio file)
+- see the ASR text, detected emotion, valence/arousal, BPM / key and caption
+- click a different emotion chip to override the mapping
+- press **生成音乐** → progress bar + live log → audio player + download
+- recent generations are listed underneath
+
+Recording is converted in the browser (16 kHz mono WAV), recognition runs on
+CPU via sherpa-onnx, and generation runs in a background thread through the
+ACE-Step CLI. No network calls leave the machine.
+
+API (same server):
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/status` | which engines are ready |
+| `POST /api/analyze` | multipart wav → text + emotion + plan |
+| `POST /api/plan` | `{emotion, duration}` → mapping preview |
+| `POST /api/generate` | start a generation job |
+| `GET /api/jobs/{id}` | poll progress / result |
+| `GET /media/{file}` | generated audio |
+
 ## CLI options
 
 | Option | Meaning |
@@ -75,7 +104,10 @@ No audio handy? Test the mapping path only:
 m2m/emotion.py   SenseVoice recognizer (sherpa-onnx, ONNX int8)
 m2m/mapping.py   emotion → music params (edit this to tune styles)
 m2m/ace.py       config.toml builder + ACE-Step CLI bridge
-m2m/cli.py       demo entry point
+m2m/cli.py       CLI demo entry point
+m2m/web.py       FastAPI local web app (job queue + media)
+m2m/static/      single-page frontend (record → analyze → generate → play)
+run_web.sh       one-command launcher
 scripts/         model download
 ROADMAP.md       where this goes next
 ```
