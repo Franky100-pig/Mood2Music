@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Mood2Music</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%232563eb'/%3E%3Cstop offset='1' stop-color='%23f97316'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M9 19c1.5 3 4 4.5 7 4.5s5.5-1.5 7-4.5M12 12v3M16 10v6M20 12v3' stroke='%23fff' stroke-width='2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --blue: #2563eb;
+    --orange: #f97316;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --soft: #f8fafc;
+    --white: #ffffff;
+    --radius: 20px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--white); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 28px 20px 64px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 28px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 18px; letter-spacing: -0.01em; }
+  .logo { width: 28px; height: 28px; border-radius: 9px;
+    background: linear-gradient(135deg, var(--blue), var(--orange)); display: inline-block; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line);
+    color: var(--muted); background: var(--white); }
+  .chip.ok { color: #15803d; border-color: #bbf7d0; background: #f0fdf4; }
+  .chip.bad { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+
+  .hero { text-align: center; padding: 18px 0 8px; }
+  .tagline { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 8px; }
+  .tagline em { font-style: normal; background: linear-gradient(90deg, var(--blue), var(--orange));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 34px; }
+
+  .rec { width: 112px; height: 112px; border-radius: 50%; border: none; cursor: pointer; position: relative;
+    background: linear-gradient(135deg, var(--blue), var(--orange)); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 30px rgba(37, 99, 235, .22); transition: transform .15s ease; }
+  .rec:hover { transform: scale(1.04); }
+  .rec:active { transform: scale(.97); }
+  .rec svg { width: 40px; height: 40px; }
+  .rec.recording { background: var(--ink); box-shadow: 0 0 0 0 rgba(249, 115, 22, .55); animation: pulse 1.5s infinite; }
+  .rec.recording svg { display: none; }
+  .rec .stop-icon { display: none; width: 30px; height: 30px; border-radius: 6px; background: #fff; }
+  .rec.recording .stop-icon { display: block; }
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(249, 115, 22, .5); }
+    70%  { box-shadow: 0 0 0 22px rgba(249, 115, 22, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0); }
+  }
+  .hint { color: var(--muted); font-size: 14px; margin: 16px 0 6px; min-height: 20px; }
+  .upload { font-size: 13px; color: var(--blue); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .upload input { display: none; }
+
+  .card { margin-top: 28px; border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 22px; background: var(--white); box-shadow: 0 6px 24px rgba(15, 23, 42, .04); }
+  .heard { font-size: 15px; line-height: 1.6; padding: 12px 14px; background: var(--soft);
+    border-radius: 12px; margin-bottom: 18px; }
+  .heard .k { color: var(--muted); font-size: 12px; display: block; margin-bottom: 4px; }
+  .emotion-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .emo-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); display: inline-block;
+    transform: translateY(1px); }
+  .emo-zh { font-size: 24px; font-weight: 600; }
+  .emo-en { font-size: 13px; color: var(--muted); letter-spacing: .06em; }
+  .latency { margin-left: auto; font-size: 12px; color: var(--muted); }
+
+  .meters { display: grid; gap: 10px; margin: 18px 0 14px; }
+  .meter { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+  .track { position: relative; flex: 1; height: 8px; border-radius: 999px;
+    background: linear-gradient(90deg, var(--blue), var(--orange)); opacity: .35; }
+  .track .mid { position: absolute; left: 50%; top: -3px; width: 1px; height: 14px; background: rgba(15,23,42,.25); }
+  .track .marker { position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%;
+    background: var(--white); border: 2px solid var(--ink); transform: translate(-50%, -50%);
+    transition: left .25s ease; left: 50%; }
+  .pills { display: flex; gap: 8px; margin-bottom: 12px; }
+  .pill { font-size: 12px; padding: 5px 10px; border-radius: 8px; background: var(--soft);
+    border: 1px solid var(--line); color: var(--ink); font-variant-numeric: tabular-nums; }
+  .caption { font-size: 13px; color: var(--muted); line-height: 1.6; margin: 0 0 16px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  .emotions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .emo-btn { font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--white); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .emo-btn .d { width: 8px; height: 8px; border-radius: 50%; }
+  .emo-btn.sel { border-color: var(--ink); background: var(--soft); font-weight: 600; }
+  .emo-btn:hover { border-color: var(--muted); }
+
+  .gen-row { display: flex; gap: 10px; align-items: center; }
+  .gen { flex: 1; height: 50px; border-radius: 14px; border: none; cursor: pointer; font-size: 16px; font-weight: 600;
+    color: #fff; background: linear-gradient(90deg, var(--blue), var(--orange)); }
+  .gen:disabled { opacity: .55; cursor: not-allowed; }
+  .gen:hover:not(:disabled) { filter: brightness(1.03); }
+  select { height: 50px; border-radius: 14px; border: 1px solid var(--line); background: var(--white);
+    color: var(--ink); font-size: 14px; padding: 0 12px; }
+
+  .gen-status { margin-top: 16px; }
+  .bar { height: 8px; border-radius: 999px; background: var(--soft); overflow: hidden; border: 1px solid var(--line); }
+  .bar .fill { height: 100%; width: 0%; border-radius: 999px;
+    background: linear-gradient(90deg, var(--blue), var(--orange)); transition: width .8s ease; }
+  .gen-line { font-size: 13px; color: var(--muted); margin: 10px 0 6px; }
+  .log { font-size: 11px; color: var(--muted); background: var(--soft); border-radius: 10px; padding: 10px;
+    margin: 0; white-space: pre-wrap; max-height: 96px; overflow: auto; display: none; }
+  .log:not(:empty) { display: block; }
+
+  #playerWrap { margin-top: 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  #playerWrap audio { width: 100%; }
+  .dl { font-size: 13px; color: var(--blue); text-decoration: none; border-bottom: 1px solid transparent; }
+  .dl:hover { border-bottom-color: var(--blue); }
+
+  h2 { font-size: 15px; font-weight: 600; margin: 32px 0 10px; }
+  .hitem { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .hitem .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .hitem .when { color: var(--muted); font-size: 12px; margin-left: auto; }
+  .hitem audio { height: 32px; flex: 1; min-width: 160px; }
+  footer { margin-top: 40px; text-align: center; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <div class="brand"><span class="logo"></span>Mood2Music</div>
+    <div class="chips">
+      <span class="chip" id="stSense">语音模型…</span>
+      <span class="chip" id="stGen">生成引擎…</span>
+    </div>
+  </header>
+
+  <section class="hero">
+    <h1 class="tagline">说一句话，生成一首<em>属于此刻</em>的背景音乐。</h1>
+    <p class="sub">全程本地运行 · 不上传 · 无需账号</p>
+    <button id="recBtn" class="rec" aria-label="录音" title="点一下开始 / 再点一下结束">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="3" width="6" height="11" rx="3"></rect>
+        <path d="M5 11a7 7 0 0 0 14 0"></path>
+        <path d="M12 18v3"></path>
+      </svg>
+      <span class="stop-icon"></span>
+    </button>
+    <p class="hint" id="hint">点一下开始说话，再点一下结束</p>
+    <label class="upload">或上传音频文件
+      <input type="file" id="fileInput" accept="audio/*">
+    </label>
+  </section>
+
+  <section id="result" class="card" hidden>
+    <div class="heard"><span class="k">听到</span><span id="heardText"></span></div>
+    <div class="emotion-row">
+      <span class="emo-dot" id="emoDot"></span>
+      <span class="emo-zh" id="emoZh"></span>
+      <span class="emo-en" id="emoEn"></span>
+      <span class="latency" id="latency"></span>
+    </div>
+    <div class="meters">
+      <div class="meter"><span>消极</span><div class="track"><span class="mid"></span><span class="marker" id="vMark"></span></div><span>积极</span></div>
+      <div class="meter"><span>平静</span><div class="track"><span class="mid"></span><span class="marker" id="aMark"></span></div><span>激昂</span></div>
+    </div>
+    <div class="pills">
+      <span class="pill" id="bpmPill"></span>
+      <span class="pill" id="keyPill"></span>
+    </div>
+    <p class="caption" id="caption"></p>
+    <div class="emotions" id="emotions"></div>
+    <div class="gen-row">
+      <button id="genBtn" class="gen">生成音乐 →</button>
+      <select id="durSel" title="生成时长">
+        <option value="30">30 秒</option>
+        <option value="60" selected>60 秒</option>
+        <option value="120">120 秒</option>
+      </select>
+    </div>
+    <div id="genStatus" class="gen-status" hidden>
+      <div class="bar"><div id="barFill" class="fill"></div></div>
+      <p id="genLine" class="gen-line"></p>
+      <pre id="logTail" class="log"></pre>
+    </div>
+    <div id="playerWrap" hidden>
+      <audio id="player" controls></audio>
+      <a id="downloadLink" class="dl" download>下载 mp3</a>
+    </div>
+  </section>
+
+  <section id="historyWrap" hidden>
+    <h2>这一段生成过</h2>
+    <div id="history"></div>
+  </section>
+
+  <footer>Mood2Music · 本地 demo · 语音情绪 → 音乐生成</footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const EMO = {
+  HAPPY:     { zh: '开心', en: 'HAPPY',     color: '#f59e0b' },
+  SAD:       { zh: '难过', en: 'SAD',       color: '#3b82f6' },
+  ANGRY:     { zh: '生气', en: 'ANGRY',     color: '#ef4444' },
+  NEUTRAL:   { zh: '平静', en: 'NEUTRAL',   color: '#64748b' },
+  FEARFUL:   { zh: '紧张', en: 'FEARFUL',   color: '#8b5cf6' },
+  DISGUSTED: { zh: '厌恶', en: 'DISGUSTED', color: '#84cc16' },
+  SURPRISED: { zh: '惊讶', en: 'SURPRISED', color: '#ec4899' },
+};
+const EMO_ORDER = ['HAPPY', 'SAD', 'ANGRY', 'NEUTRAL', 'FEARFUL', 'DISGUSTED', 'SURPRISED'];
+
+const state = {
+  recording: false, mr: null, chunks: [], stream: null, t0: 0, tick: null,
+  plan: null, status: null, busy: false, history: [],
+};
+
+function setHint(t) { $('hint').textContent = t; }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ---------- status ---------- */
+async function loadStatus() {
+  try {
+    const r = await fetch('/api/status');
+    const s = await r.json();
+    state.status = s;
+    $('stSense').textContent = s.sensevoice_ready ? '语音模型 · 就绪' : '语音模型 · 缺失';
+    $('stSense').className = 'chip ' + (s.sensevoice_ready ? 'ok' : 'bad');
+    $('stGen').textContent = s.generation_ready ? '生成引擎 · 就绪' : '生成引擎 · 未就绪';
+    $('stGen').className = 'chip ' + (s.generation_ready ? 'ok' : 'bad');
+    if (!s.sensevoice_ready) setHint('语音模型缺失：先运行 scripts/download_model.sh');
+  } catch (e) {
+    $('stSense').textContent = '服务未连接';
+  }
+}
+
+/* ---------- recording ---------- */
+$('recBtn').addEventListener('click', () => state.recording ? stopRec() : startRec());
+$('fileInput').addEventListener('change', async (ev) => {
+  const f = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if (f) await handleBlob(f);
+});
+
+async function startRec() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    state.stream = stream;
+    const cands = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+    const mime = cands.find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+    state.mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    state.chunks = [];
+    state.mr.ondataavailable = (e) => { if (e.data && e.data.size) state.chunks.push(e.data); };
+    state.mr.onstop = onRecStop;
+    state.mr.start();
+    state.recording = true;
+    state.t0 = Date.now();
+    $('recBtn').classList.add('recording');
+    $('result').hidden = true;
+    $('hint').textContent = '正在听… 再点一下结束';
+    state.tick = setInterval(() => {
+      const el = (Date.now() - state.t0) / 1000;
+      $('hint').textContent = '正在听… ' + el.toFixed(1) + ' 秒（再点一下结束）';
+      if (el >= 30) stopRec();
+    }, 100);
+  } catch (err) {
+    setHint('无法使用麦克风：' + (err.message || err));
+  }
+}
+
+function stopRec() {
+  if (!state.recording) return;
+  state.recording = false;
+  clearInterval(state.tick);
+  $('recBtn').classList.remove('recording');
+  setHint('识别中…');
+  try { if (state.mr && state.mr.state !== 'inactive') state.mr.stop(); } catch (e) {}
+}
+
+async function onRecStop() {
+  const mime = (state.mr && state.mr.mimeType) || 'audio/webm';
+  if (state.stream) state.stream.getTracks().forEach((t) => t.stop());
+  const blob = new Blob(state.chunks, { type: mime });
+  state.chunks = [];
+  await handleBlob(blob);
+}
+
+/* ---------- audio helpers ---------- */
+function encodeWav(samples, sr) {
+  const buf = new ArrayBuffer(44 + samples.length * 2);
+  const v = new DataView(buf);
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true);
+  str(8, 'WAVE'); str(12, 'fmt '); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, 'data'); v.setUint32(40, samples.length * 2, true);
+  let o = 44;
+  for (let i = 0; i < samples.length; i++, o += 2) {
+    let s = Math.max(-1, Math.min(1, samples[i]));
+    v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+  }
+  return new Blob([v], { type: 'audio/wav' });
+}
+
+async function toWav16k(blob) {
+  const ab = await blob.arrayBuffer();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const ctx = new AC();
+  let decoded;
+  try {
+    decoded = await new Promise((res, rej) => {
+      const p = ctx.decodeAudioData(ab.slice(0), res, rej);
+      if (p && p.then) p.then(res, rej);
+    });
+  } finally { if (ctx.close) ctx.close(); }
+  const sr = 16000;
+  const len = Math.max(1, Math.round(decoded.duration * sr));
+  const off = new OAC(1, len, sr);
+  const src = off.createBufferSource();
+  src.buffer = decoded;
+  src.connect(off.destination);
+  src.start(0);
+  const rendered = await off.startRendering();
+  return encodeWav(rendered.getChannelData(0), sr);
+}
+
+/* ---------- analyze ---------- */
+async function handleBlob(blob) {
+  if (state.recording) stopRec();
+  try {
+    setHint('转换音频…');
+    const wav = await toWav16k(blob);
+    setHint('识别情绪中…');
+    const fd = new FormData();
+    fd.append('audio', wav, 'voice.wav');
+    const r = await fetch('/api/analyze', { method: 'POST', body: fd });
+    if (!r.ok) {
+      const t = await r.json().catch(() => ({}));
+      throw new Error(t.detail || ('HTTP ' + r.status));
+    }
+    const data = await r.json();
+    showAnalysis(data);
+  } catch (err) {
+    setHint('识别失败：' + (err.message || err));
+  }
+}
+
+function showAnalysis(data) {
+  $('result').hidden = false;
+  $('heardText').textContent = data.text || '（没听清内容）';
+  $('latency').textContent = Math.round(data.latency_ms) + ' ms 识别 · ' + Number(data.audio_seconds).toFixed(1) + ' 秒语音';
+  $('genStatus').hidden = true;
+  $('playerWrap').hidden = true;
+  $('logTail').textContent = '';
+  $('genBtn').disabled = false;
+  setHint('识别完成，可以生成音乐了');
+  renderEmotionButtons();
+  applyPlan(data.plan);
+}
+
+function applyPlan(plan) {
+  state.plan = plan;
+  const e = EMO[plan.emotion] || EMO.NEUTRAL;
+  $('emoDot').style.background = e.color;
+  $('emoZh').textContent = e.zh;
+  $('emoEn').textContent = e.en;
+  $('vMark').style.left = (((plan.valence + 1) / 2) * 100).toFixed(1) + '%';
+  $('aMark').style.left = (((plan.arousal + 1) / 2) * 100).toFixed(1) + '%';
+  $('bpmPill').textContent = 'BPM ' + plan.bpm;
+  $('keyPill').textContent = plan.keyscale;
+  $('caption').textContent = plan.caption;
+  document.querySelectorAll('.emo-btn').forEach((b) => {
+    b.classList.toggle('sel', b.dataset.emo === plan.emotion);
+  });
+}
+
+function renderEmotionButtons() {
+  const box = $('emotions');
+  if (box.dataset.ready) return;
+  box.dataset.ready = '1';
+  for (const label of EMO_ORDER) {
+    const e = EMO[label];
+    const b = document.createElement('button');
+    b.className = 'emo-btn';
+    b.dataset.emo = label;
+    b.innerHTML = '<span class="d" style="background:' + e.color + '"></span>' + e.zh;
+    b.addEventListener('click', async () => {
+      try {
+        const r = await fetch('/api/plan', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ emotion: label, duration: Number($('durSel').value) }),
+        });
+        if (r.ok) applyPlan(await r.json());
+      } catch (er) { setHint('切换失败：' + (er.message || er)); }
+    });
+    box.appendChild(b);
+  }
+}
+
+/* ---------- generate ---------- */
+$('genBtn').addEventListener('click', onGenerate);
+
+async function onGenerate() {
+  if (!state.plan || state.busy) return;
+  if (state.status && !state.status.generation_ready) {
+    $('genStatus').hidden = false;
+    $('genLine').textContent = '生成引擎未就绪：在 ../ACE-Step-1.5 跑 uv sync（首次生成会自动下模型），完成后刷新本页。';
+    return;
+  }
+  state.busy = true;
+  $('genBtn').disabled = true;
+  $('genStatus').hidden = false;
+  $('playerWrap').hidden = true;
+  $('logTail').textContent = '';
+  $('barFill').style.width = '6%';
+  $('genLine').textContent = '提交生成任务…';
+  try {
+    const r = await fetch('/api/generate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ emotion: state.plan.emotion, duration: Number($('durSel').value) }),
+    });
+    if (!r.ok) {
+      const t = await r.json().catch(() => ({}));
+      throw new Error(t.detail || ('HTTP ' + r.status));
+    }
+    const { job_id } = await r.json();
+    await pollJob(job_id);
+  } catch (err) {
+    $('genLine').textContent = '提交失败：' + (err.message || err);
+    state.busy = false;
+    $('genBtn').disabled = false;
+  }
+}
+
+async function pollJob(jobId) {
+  const t0 = Date.now();
+  while (true) {
+    await sleep(800);
+    let j;
+    try {
+      const r = await fetch('/api/jobs/' + jobId);
+      if (!r.ok) throw new Error('job ' + r.status);
+      j = await r.json();
+    } catch (e) { continue; }
+    const el = j.elapsed != null ? j.elapsed : Math.round((Date.now() - t0) / 1000);
+    $('genLine').textContent = '生成中… ' + el + ' 秒（首次会下载模型，慢一点）';
+    $('barFill').style.width = Math.min(92, 8 + el * 1.5) + '%';
+    if (j.log && j.log.length) $('logTail').textContent = j.log.slice(-4).join('\n');
+
+    if (j.status === 'done') {
+      const url = j.result.audio_url;
+      const audio = $('player');
+      audio.src = url + '?t=' + Date.now();
+      $('playerWrap').hidden = false;
+      $('downloadLink').href = url;
+      $('downloadLink').download = j.result.file;
+      $('barFill').style.width = '100%';
+      $('genLine').textContent = '完成 · 用时 ' + el + ' 秒';
+      $('genBtn').disabled = false;
+      state.busy = false;
+      addHistory(state.plan.emotion, url);
+      audio.play().catch(() => {});
+      return;
+    }
+    if (j.status === 'error') {
+      $('genLine').textContent = '生成失败：' + (j.error || '未知错误');
+      $('genBtn').disabled = false;
+      state.busy = false;
+      return;
+    }
+  }
+}
+
+/* ---------- history ---------- */
+function addHistory(emotion, url) {
+  const e = EMO[emotion] || EMO.NEUTRAL;
+  const row = document.createElement('div');
+  row.className = 'hitem';
+  const dot = document.createElement('span');
+  dot.className = 'dot'; dot.style.background = e.color;
+  const name = document.createElement('span');
+  name.textContent = e.zh + ' · ' + (state.plan ? state.plan.bpm + ' BPM' : '');
+  const audio = document.createElement('audio');
+  audio.controls = true; audio.src = url;
+  const when = document.createElement('span');
+  when.className = 'when';
+  when.textContent = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  row.append(dot, name, audio, when);
+  const box = $('history');
+  box.prepend(row);
+  $('historyWrap').hidden = false;
+}
+
+loadStatus();
+</script>
+</body>
+</html>

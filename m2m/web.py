@@ -1,0 +1,257 @@
+"""Mood2Music local web app.
+
+Run with:  python -m m2m.web        (opens http://127.0.0.1:8787)
+
+Flow: browser records 16 kHz PCM wav -> /api/analyze (SenseVoice) ->
+/api/generate (ACE-Step in a background thread) -> /media/<file>.
+Everything stays on this machine.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import tempfile
+import threading
+import time
+import uuid
+import webbrowser
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+
+from .ace import build_ace_config, default_ace_dir
+from .emotion import EmotionResult, SenseVoiceRecognizer
+from .mapping import EMOTION_TO_MUSIC, map_emotion
+
+ROOT = Path(__file__).resolve().parent.parent
+STATIC_INDEX = Path(__file__).resolve().parent / "static" / "index.html"
+OUT_DIR = ROOT / "out"
+SAVE_DIR = OUT_DIR / "ace"
+MAX_UPLOAD = 50 * 1024 * 1024
+AUDIO_EXTS = {".mp3", ".flac", ".wav", ".opus", ".aac", ".ogg", ".m4a"}
+
+app = FastAPI(title="Mood2Music", docs_url="/api/docs", redoc_url=None)
+
+_recognizer: SenseVoiceRecognizer | None = None
+_rec_lock = threading.Lock()
+_jobs: dict[str, dict] = {}
+_jobs_lock = threading.Lock()
+_executor = ThreadPoolExecutor(max_workers=1)  # one generation at a time
+
+
+def _sense_model_ready() -> bool:
+    from .emotion import MODEL_DIR_NAME
+
+    d = ROOT / "models" / MODEL_DIR_NAME
+    return (d / "model.int8.onnx").exists() and (d / "tokens.txt").exists()
+
+
+def _ace_python() -> Path | None:
+    ace = default_ace_dir()
+    if not ace:
+        return None
+    py = ace / ".venv" / "bin" / "python"
+    return py if py.exists() and (ace / "cli.py").exists() else None
+
+
+def _get_recognizer() -> SenseVoiceRecognizer:
+    global _recognizer
+    if _recognizer is None:
+        with _rec_lock:
+            if _recognizer is None:
+                _recognizer = SenseVoiceRecognizer()
+    return _recognizer
+
+
+def _plan(emotion: str, caption: str | None, duration: int, seed: int) -> dict:
+    params = map_emotion(emotion, caption)
+    return {
+        "emotion": params.label,
+        "valence": params.valence,
+        "arousal": params.arousal,
+        "bpm": params.bpm,
+        "keyscale": params.keyscale,
+        "caption": params.caption,
+        "duration": duration,
+        "seed": seed,
+        "config": build_ace_config(params, save_dir=SAVE_DIR, duration=duration, seed=seed),
+    }
+
+
+@app.get("/")
+def index():
+    return FileResponse(STATIC_INDEX)
+
+
+@app.get("/api/status")
+def status():
+    ace = default_ace_dir()
+    return {
+        "sensevoice_ready": _sense_model_ready(),
+        "generation_ready": _ace_python() is not None,
+        "ace_dir": str(ace) if ace else None,
+        "emotions": [{"label": k, "valence": v["valence"], "arousal": v["arousal"],
+                      "bpm": v["bpm"], "keyscale": v["keyscale"]}
+                     for k, v in EMOTION_TO_MUSIC.items()],
+    }
+
+
+@app.post("/api/analyze")
+async def analyze(audio: UploadFile = File(...)):
+    data = await audio.read()
+    if not data:
+        raise HTTPException(400, "empty audio")
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(413, "audio too large")
+    if not _sense_model_ready():
+        raise HTTPException(503, "SenseVoice model missing — run scripts/download_model.sh")
+
+    suffix = ".wav"
+    fd, tmp = tempfile.mkstemp(suffix=suffix)
+    try:
+        os.write(fd, data)
+        os.close(fd)
+        rec = _get_recognizer().recognize(tmp)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(422, f"recognition failed: {exc}") from exc
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+    plan = _plan(rec.label, None, 60, -1)
+    return {
+        "text": rec.text,
+        "raw_label": rec.raw_label,
+        "lang": rec.lang,
+        "event": rec.event,
+        "latency_ms": rec.latency_ms,
+        "audio_seconds": rec.audio_seconds,
+        "plan": plan,
+    }
+
+
+class PlanBody(BaseModel):
+    emotion: str
+    caption: str | None = None
+    duration: int = 60
+
+
+@app.post("/api/plan")
+def plan(body: PlanBody):
+    return _plan(body.emotion, body.caption, max(10, min(600, body.duration)), -1)
+
+
+class GenerateBody(BaseModel):
+    emotion: str
+    caption: str | None = None
+    duration: int = 60
+
+
+def _run_job(job_id: str, body: GenerateBody) -> None:
+    job = _jobs[job_id]
+    t0 = time.time()
+    job["status"] = "running"
+    job["started"] = t0
+    ace = default_ace_dir()
+    py = _ace_python()
+    try:
+        if ace is None or py is None:
+            raise RuntimeError("ACE-Step environment not ready")
+        SAVE_DIR.mkdir(parents=True, exist_ok=True)
+        params = map_emotion(body.emotion, body.caption)
+        cfg_path = OUT_DIR / f"job_{job_id}.toml"
+        cfg_path.write_text(
+            build_ace_config(params, save_dir=SAVE_DIR, duration=max(10, min(600, body.duration)), seed=-1),
+            encoding="utf-8",
+        )
+        before = {p.name for p in SAVE_DIR.iterdir()} if SAVE_DIR.exists() else set()
+        proc = subprocess.Popen(
+            [str(py), str(ace / "cli.py"), "--config", str(cfg_path)],
+            cwd=str(ace), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, bufsize=1, env={**os.environ, "PYTHONUNBUFFERED": "1"},
+        )
+        lines: list[str] = []
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            line = line.rstrip()
+            if line:
+                lines.append(line)
+                job["log"] = lines[-8:]
+        code = proc.wait()
+        after = {p.name for p in SAVE_DIR.iterdir()} if SAVE_DIR.exists() else set()
+        new = [n for n in after - before]
+        audio = None
+        for name in sorted(new, key=lambda n: (SAVE_DIR / n).stat().st_mtime, reverse=True):
+            if Path(name).suffix.lower() in AUDIO_EXTS:
+                audio = name
+                break
+        if code == 0 and audio:
+            job["status"] = "done"
+            job["result"] = {"audio_url": f"/media/{audio}", "file": audio}
+        else:
+            job["status"] = "error"
+            job["error"] = f"ACE-Step exited {code}" if code != 0 else "no audio produced (see log)"
+    except Exception as exc:  # noqa: BLE001
+        job["status"] = "error"
+        job["error"] = str(exc)
+    finally:
+        job["elapsed"] = round(time.time() - t0, 1)
+
+
+@app.post("/api/generate")
+def generate(body: GenerateBody):
+    if _ace_python() is None:
+        raise HTTPException(
+            503,
+            "ACE-Step 1.5 environment is not ready. In ../ACE-Step-1.5 run `uv sync` "
+            "(and the models download on first generation).",
+        )
+    job_id = uuid.uuid4().hex[:12]
+    _jobs[job_id] = {"id": job_id, "status": "queued", "emotion": body.emotion.upper(),
+                     "duration": body.duration, "log": [], "started": None}
+    _executor.submit(_run_job, job_id, body)
+    return {"job_id": job_id}
+
+
+@app.get("/api/jobs/{job_id}")
+def job(job_id: str):
+    job_ = _jobs.get(job_id)
+    if not job_:
+        raise HTTPException(404, "unknown job")
+    if job_.get("started") and job_["status"] == "running":
+        job_["elapsed"] = round(time.time() - job_["started"], 1)
+    return job_
+
+
+@app.get("/media/{name}")
+def media(name: str):
+    safe = Path(name).name
+    f = SAVE_DIR / safe
+    if not f.exists() or f.suffix.lower() not in AUDIO_EXTS:
+        raise HTTPException(404, "not found")
+    return FileResponse(f)
+
+
+def main() -> None:
+    import argparse
+
+    import uvicorn
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=8787)
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--no-browser", action="store_true")
+    args = ap.parse_args()
+    if not args.no_browser:
+        threading.Timer(1.0, lambda: webbrowser.open(f"http://{args.host}:{args.port}")).start()
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()
