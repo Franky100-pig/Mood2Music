@@ -15,25 +15,61 @@ Emotion → music generation exists:
 
 Untouched corner: **voice emotion → local, real-time, closed-loop music**.
 
-## Phase 0 — baseline (current)
+## Phase 0 — baseline (done 2026-12-18)
 
 - [x] SenseVoiceSmall int8 (sherpa-onnx, CPU) — speech → 7 emotions
 - [x] 7 emotions → `bpm` / `keyscale` / caption prompt
 - [x] Generate through ACE-Step 1.5 `cli.py --config` (local, MIT)
 - [x] Dry-run plan mode (no GPU / no model needed for mapping tests)
-- Gate: a full run produces an audible track from a recorded phrase on an
-  Apple Silicon laptop.
+- [x] Web app: record/upload → analyze → plan → generate → play
+- [x] Full run on Apple Silicon: 30 s FLAC in ~170 s (80 s model load + 70 s DiT + 11 s VAE)
+- Gate (met): audible track from a recorded phrase, fully local.
+- Caveat found on the way: SenseVoiceSmall's SER is weak on RAVDESS
+  (see Findings) → Phase 1 starts with the SER model, not the mapping.
 
-## Phase 1 — finer emotion
+## Phase 1 — a trustworthy emotion signal (next)
 
-- [ ] Continuous valence / arousal instead of 7 buckets
-      (e.g. `audeering/w2v2-how-to` dimensional model — **non-commercial
-      weights**, keep as research option — or `emotion2vec` features).
-- [ ] Confidence / margin; `NEUTRAL` fallback only with evidence.
-- [ ] Temporal smoothing (EMA / hysteresis) over sliding windows, so emotion
-      jumps don't flip the music.
-- [ ] Optional LLM cue from the ASR text for finer labels (20–30 classes).
-- Gate: mapping is a continuous function, not a lookup table.
+Phase 0 showed the weak link is **SER reliability**, not the mapping or the
+generation. Goal: replace the 7-label lookup with a calibrated, continuous
+valence/arousal(/dominance) signal that is actually worth driving music with.
+
+### 1.1 SER model bake-off (speaker-independent, RAVDESS + Mandarin set)
+- [x] baseline recorded: SenseVoiceSmall int8 → 20.3% mapped-label on RAVDESS,
+      1337/1440 `EMO_UNKNOWN`
+- [ ] **audeering w2v2 dimensional** (`audeering/w2v2-how-to`, wav2vec2-large
+      MSP-Podcast): outputs valence/arousal/dominance directly.
+      Weights CC BY-NC-SA 4.0 — research/personal use; commercial needs a license.
+      Needs torch + transformers (extra install vs. sherpa-onnx).
+- [ ] **emotion2vec** (ACL 2024, 1.2k★) frozen features + linear probe
+      (optionally frame-level, 50 Hz) — candidate for continuous VAD regression.
+- [ ] protocol: split **by actor** (speaker-independent); report UA / WA / UAR;
+      map continuous valence → positive/negative for comparison with labels.
+- [ ] sanity check on `samples/00_tts_happy.wav` and one real Mandarin clip per emotion
+- Gate: one candidate clearly beats 20.3% UAR with ~0 `EMO_UNKNOWN`; numbers
+  go into `samples/README.md`.
+
+### 1.2 Continuous mapping (replace the lookup table)
+- [ ] `bpm = f(arousal)`, `keyscale = f(valence)`, instrumentation/energy = `f(dominance)`
+      as clamped functions in `m2m/mapping.py` (linear or piecewise, no 7-way dict)
+- [ ] keep the discrete label as display-only convenience (UI card unchanged)
+- Gate: one call yields a valid ACE-Step config from continuous V alone.
+
+### 1.3 Evidence + smoothing (anti-jitter)
+- [ ] confidence / margin from the model; below threshold → hold previous
+      state instead of guessing NEUTRAL
+- [ ] sliding window (2–3 s) + EMA + hysteresis on V/A
+- [ ] `/api/analyze` exposes `confidence`, raw V/A and smoothed V/A
+
+### 1.4 Optional: lexical cue
+- [ ] ASR text + LLM for finer labels (20–30 classes) as an additive hint,
+      never the only signal
+
+**Phase 1 gate**: RAVDESS speaker-independent UAR beats the Phase 0 baseline
+by a wide margin; V/A meters move smoothly in the web UI; a demo clip gives a
+sensible non-NEUTRAL continuous signal.
+
+**Non-goals for Phase 1**: fine-tuning a foundation model, collecting a new
+dataset, multimodal (face/ECG) input, cloud inference.
 
 ## Phase 2 — real-time closed loop
 
