@@ -347,7 +347,8 @@ async function handleBlob(blob) {
 function showAnalysis(data) {
   $('result').hidden = false;
   $('heardText').textContent = data.text || '（没听清内容）';
-  $('latency').textContent = Math.round(data.latency_ms) + ' ms 识别 · ' + Number(data.audio_seconds).toFixed(1) + ' 秒语音';
+  $('latency').textContent = Math.round(data.latency_ms) + ' ms 识别 · ' + Number(data.audio_seconds).toFixed(1) + ' 秒语音'
+    + (data.plan && data.plan.source === 'dimensions' ? ' · 连续 VAD' : '');
   $('genStatus').hidden = true;
   $('playerWrap').hidden = true;
   $('logTail').textContent = '';
@@ -416,7 +417,14 @@ async function onGenerate() {
   try {
     const r = await fetch('/api/generate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ emotion: state.plan.emotion, duration: Number($('durSel').value) }),
+      body: JSON.stringify({
+        emotion: state.plan.emotion,
+        valence: state.plan.valence,
+        arousal: state.plan.arousal,
+        dominance: state.plan.dominance,
+        source: state.plan.source || 'label',
+        duration: Number($('durSel').value),
+      }),
     });
     if (!r.ok) {
       const t = await r.json().catch(() => ({}));

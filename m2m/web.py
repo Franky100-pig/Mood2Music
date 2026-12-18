@@ -2,9 +2,9 @@
 
 Run with:  python -m m2m.web        (opens http://127.0.0.1:8787)
 
-Flow: browser records 16 kHz PCM wav -> /api/analyze (SenseVoice) ->
-/api/generate (ACE-Step in a background thread) -> /media/<file>.
-Everything stays on this machine.
+Flow: browser records 16 kHz PCM wav -> /api/analyze (SenseVoice + optional
+continuous V/A/D from audeering wav2vec2) -> /api/generate (ACE-Step in a
+background thread) -> /media/<file>. Everything stays on this machine.
 """
 
 from __future__ import annotations
@@ -17,15 +17,17 @@ import time
 import uuid
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from . import dimensional
 from .ace import build_ace_config, default_ace_dir
-from .emotion import EmotionResult, SenseVoiceRecognizer
-from .mapping import EMOTION_TO_MUSIC, map_emotion
+from .emotion import SenseVoiceRecognizer
+from .mapping import EMOTION_TO_MUSIC, MusicParams, map_dimensions, map_emotion
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC_INDEX = Path(__file__).resolve().parent / "static" / "index.html"
@@ -67,19 +69,47 @@ def _get_recognizer() -> SenseVoiceRecognizer:
     return _recognizer
 
 
-def _plan(emotion: str, caption: str | None, duration: int, seed: int) -> dict:
-    params = map_emotion(emotion, caption)
+def _payload(params: MusicParams, duration: int, seed: int) -> dict:
     return {
         "emotion": params.label,
         "valence": params.valence,
         "arousal": params.arousal,
+        "dominance": params.dominance,
         "bpm": params.bpm,
         "keyscale": params.keyscale,
         "caption": params.caption,
         "duration": duration,
         "seed": seed,
+        "source": params.source,
         "config": build_ace_config(params, save_dir=SAVE_DIR, duration=duration, seed=seed),
     }
+
+
+def _plan(emotion: str | None, caption: str | None, duration: int, seed: int) -> dict:
+    """Phase 0 discrete-label plan (UI emotion chips)."""
+    return _payload(map_emotion(emotion or "", caption), duration, seed)
+
+
+def _plan_dims(valence: float, arousal: float, dominance: float, duration: int, seed: int) -> dict:
+    """Phase 1.2 continuous-VAD plan (inputs signed -1..1)."""
+    return _payload(map_dimensions(valence, arousal, dominance), duration, seed)
+
+
+def _resolve_params(
+    emotion: str | None,
+    caption: str | None,
+    valence: float | None,
+    arousal: float | None,
+    dominance: float | None,
+    source: str,
+) -> MusicParams:
+    has_dims = None not in (valence, arousal, dominance)
+    if has_dims and (source == "dimensions" or emotion is None):
+        p = map_dimensions(float(valence), float(arousal), float(dominance))
+        if caption and caption.strip():
+            p = replace(p, caption=caption.strip())
+        return p
+    return map_emotion(emotion or "", caption)
 
 
 @app.get("/")
@@ -92,6 +122,7 @@ def status():
     ace = default_ace_dir()
     return {
         "sensevoice_ready": _sense_model_ready(),
+        "dimensional_ready": dimensional.is_available(),
         "generation_ready": _ace_python() is not None,
         "ace_dir": str(ace) if ace else None,
         "emotions": [{"label": k, "valence": v["valence"], "arousal": v["arousal"],
@@ -110,12 +141,17 @@ async def analyze(audio: UploadFile = File(...)):
     if not _sense_model_ready():
         raise HTTPException(503, "SenseVoice model missing — run scripts/download_model.sh")
 
-    suffix = ".wav"
-    fd, tmp = tempfile.mkstemp(suffix=suffix)
+    fd, tmp = tempfile.mkstemp(suffix=".wav")
+    dims = None
     try:
         os.write(fd, data)
         os.close(fd)
         rec = _get_recognizer().recognize(tmp)
+        if dimensional.is_available():
+            try:
+                dims = dimensional.predict_dimensions(tmp)
+            except Exception:  # noqa: BLE001 — keep label-only path if dim fails
+                dims = None
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(422, f"recognition failed: {exc}") from exc
     finally:
@@ -124,7 +160,14 @@ async def analyze(audio: UploadFile = File(...)):
         except OSError:
             pass
 
-    plan = _plan(rec.label, None, 60, -1)
+    if dims is not None:
+        v, a, d = dims.signed()
+        plan = _plan_dims(v, a, d, 60, -1)
+        dimensions_payload = {"valence": dims.valence, "arousal": dims.arousal, "dominance": dims.dominance}
+    else:
+        plan = _plan(rec.label, None, 60, -1)
+        dimensions_payload = None
+
     return {
         "text": rec.text,
         "raw_label": rec.raw_label,
@@ -132,25 +175,36 @@ async def analyze(audio: UploadFile = File(...)):
         "event": rec.event,
         "latency_ms": rec.latency_ms,
         "audio_seconds": rec.audio_seconds,
+        "dimensions": dimensions_payload,
         "plan": plan,
     }
 
 
 class PlanBody(BaseModel):
-    emotion: str
+    emotion: str | None = None
     caption: str | None = None
     duration: int = 60
+    valence: float | None = None
+    arousal: float | None = None
+    dominance: float | None = None
 
 
 @app.post("/api/plan")
 def plan(body: PlanBody):
-    return _plan(body.emotion, body.caption, max(10, min(600, body.duration)), -1)
+    dur = max(10, min(600, body.duration))
+    if None not in (body.valence, body.arousal, body.dominance):
+        return _plan_dims(float(body.valence), float(body.arousal), float(body.dominance), dur, -1)
+    return _plan(body.emotion, body.caption, dur, -1)
 
 
 class GenerateBody(BaseModel):
-    emotion: str
+    emotion: str | None = None
     caption: str | None = None
     duration: int = 60
+    valence: float | None = None
+    arousal: float | None = None
+    dominance: float | None = None
+    source: str = "label"
 
 
 def _run_job(job_id: str, body: GenerateBody) -> None:
@@ -164,7 +218,9 @@ def _run_job(job_id: str, body: GenerateBody) -> None:
         if ace is None or py is None:
             raise RuntimeError("ACE-Step environment not ready")
         SAVE_DIR.mkdir(parents=True, exist_ok=True)
-        params = map_emotion(body.emotion, body.caption)
+        params = _resolve_params(
+            body.emotion, body.caption, body.valence, body.arousal, body.dominance, body.source
+        )
         cfg_path = OUT_DIR / f"job_{job_id}.toml"
         cfg_path.write_text(
             build_ace_config(params, save_dir=SAVE_DIR, duration=max(10, min(600, body.duration)), seed=-1),
@@ -213,7 +269,7 @@ def generate(body: GenerateBody):
             "(and the models download on first generation).",
         )
     job_id = uuid.uuid4().hex[:12]
-    _jobs[job_id] = {"id": job_id, "status": "queued", "emotion": body.emotion.upper(),
+    _jobs[job_id] = {"id": job_id, "status": "queued", "emotion": (body.emotion or "VAD").upper(),
                      "duration": body.duration, "log": [], "started": None}
     _executor.submit(_run_job, job_id, body)
     return {"job_id": job_id}

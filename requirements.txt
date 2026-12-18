@@ -3,3 +3,6 @@ numpy>=2.0
 fastapi>=0.110
 uvicorn>=0.27
 python-multipart>=0.0.18
+# Phase 1.2 continuous VAD (optional at runtime; needed for map_dimensions path)
+torch>=2.9
+transformers>=4.51,<4.58

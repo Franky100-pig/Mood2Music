@@ -1,9 +1,17 @@
-"""Phase 0 mapping: 7 discrete emotions -> music-generation parameters.
+"""Emotion -> music parameters.
 
-Each emotion profile carries a rough valence/arousal reading (for later
-continuous control) plus concrete ACE-Step parameters: bpm, musical key and a
-caption prompt that is fed to the generator. Tune these freely — they are the
-part meant to be edited.
+Two entry points, same output type:
+
+- ``map_emotion(label)``      — Phase 0 discrete lookup (7 labels; used when
+  only a categorical label exists, and by the UI emotion chips).
+- ``map_dimensions(valence, arousal, dominance)`` — Phase 1.2 continuous
+  mapping; inputs are signed -1..1 (audeering raw 0..1 -> signed = 2*raw-1).
+
+Continuous mapping (first-cut constants, easy to re-tune):
+  bpm       = clamp(round(95 + 84 * arousal), 60, 160)
+  keyscale  = major if valence >= VALENCE_MAJOR_MIN else minor   (weak signal)
+  caption   = mood(valence) + energy(arousal) + instrumentation(dominance)
+The discrete label is display-only for the continuous path.
 """
 
 from __future__ import annotations
@@ -18,15 +26,18 @@ class MusicParams:
     label: str
     valence: float
     arousal: float
+    dominance: float
     bpm: int
     keyscale: str
     caption: str
+    source: str = "label"  # "label" | "dimensions"
 
 
 EMOTION_TO_MUSIC: dict[str, dict] = {
     "HAPPY": {
         "valence": 0.8,
         "arousal": 0.7,
+        "dominance": 0.5,
         "bpm": 120,
         "keyscale": "C Major",
         "caption": "upbeat joyful pop instrumental, bright piano, warm synths, bouncy rhythm, intro verse chorus outro",
@@ -34,6 +45,7 @@ EMOTION_TO_MUSIC: dict[str, dict] = {
     "SAD": {
         "valence": -0.7,
         "arousal": -0.4,
+        "dominance": -0.3,
         "bpm": 72,
         "keyscale": "A Minor",
         "caption": "melancholic slow piano instrumental, soft strings, gentle rain ambience, sparse arrangement, intro chorus outro",
@@ -41,6 +53,7 @@ EMOTION_TO_MUSIC: dict[str, dict] = {
     "ANGRY": {
         "valence": -0.6,
         "arousal": 0.9,
+        "dominance": 0.6,
         "bpm": 132,
         "keyscale": "E Minor",
         "caption": "intense aggressive rock instrumental, distorted guitar, driving drums, fast energy, intro verse chorus outro",
@@ -48,6 +61,7 @@ EMOTION_TO_MUSIC: dict[str, dict] = {
     "NEUTRAL": {
         "valence": 0.0,
         "arousal": 0.0,
+        "dominance": 0.0,
         "bpm": 96,
         "keyscale": "C Major",
         "caption": "calm neutral ambient instrumental, soft pads, gentle rhythm, unobtrusive background, intro verse outro",
@@ -55,6 +69,7 @@ EMOTION_TO_MUSIC: dict[str, dict] = {
     "FEARFUL": {
         "valence": -0.6,
         "arousal": 0.5,
+        "dominance": -0.4,
         "bpm": 100,
         "keyscale": "C Minor",
         "caption": "tense suspenseful instrumental, low drones, uneasy strings, ticking percussion, intro build climax resolve",
@@ -62,6 +77,7 @@ EMOTION_TO_MUSIC: dict[str, dict] = {
     "DISGUSTED": {
         "valence": -0.4,
         "arousal": 0.3,
+        "dominance": -0.2,
         "bpm": 88,
         "keyscale": "F# Minor",
         "caption": "dark dissonant instrumental, gritty textures, off-kilter rhythm, uneasy mood, intro verse outro",
@@ -69,6 +85,7 @@ EMOTION_TO_MUSIC: dict[str, dict] = {
     "SURPRISED": {
         "valence": 0.3,
         "arousal": 0.8,
+        "dominance": 0.2,
         "bpm": 128,
         "keyscale": "D Major",
         "caption": "bright playful instrumental, lively arpeggios, sudden accents, energetic sting, intro hit chorus outro",
@@ -77,21 +94,102 @@ EMOTION_TO_MUSIC: dict[str, dict] = {
 
 
 def map_emotion(label: str, caption_override: str | None = None) -> MusicParams:
-    """Map an emotion label (as returned by SenseVoice) to generation params."""
+    """Phase 0 path: discrete label (as returned by SenseVoice) -> params."""
     key = (label or "").upper()
     if key not in EMOTION_TO_MUSIC:
         key = "NEUTRAL"
-    profile = EMOTION_TO_MUSIC[key]
-    caption = caption_override.strip() if caption_override and caption_override.strip() else profile["caption"]
+    p = EMOTION_TO_MUSIC[key]
+    caption = caption_override.strip() if caption_override and caption_override.strip() else p["caption"]
     return MusicParams(
         label=key,
-        valence=float(profile["valence"]),
-        arousal=float(profile["arousal"]),
-        bpm=int(profile["bpm"]),
-        keyscale=str(profile["keyscale"]),
+        valence=float(p["valence"]),
+        arousal=float(p["arousal"]),
+        dominance=float(p["dominance"]),
+        bpm=int(p["bpm"]),
+        keyscale=str(p["keyscale"]),
         caption=caption,
+        source="label",
     )
 
 
 def all_labels() -> tuple[str, ...]:
     return EMOTIONS
+
+
+# ---------------------------------------------------------------------------
+# Phase 1.2: continuous VAD -> music parameters (signed -1..1)
+# ---------------------------------------------------------------------------
+
+BPM_MIN, BPM_MAX = 60, 160
+BPM_BASE, BPM_PER_AROUSAL = 95.0, 84.0
+
+# Signed thresholds (raw audeering 0..1 in brackets). Valence is currently a
+# WEAK signal (RAVDESS means 0.23..0.36) — keep it as a gentle hint only.
+VALENCE_MAJOR_MIN = -0.40          # raw 0.30
+AROUSAL_CALM_MAX = -0.10           # raw 0.45
+AROUSAL_MID_MAX = 0.20             # raw 0.60
+DOMINANCE_SPARSE_MAX = 0.10        # raw 0.55
+DOMINANCE_FULL_MIN = 0.30          # raw 0.65
+
+# Display-only class centroids in signed (valence, arousal, dominance) space,
+# estimated from the full RAVDESS run (experiments/audeering_ravdess_results).
+# CALM is merged into NEUTRAL to match the UI's 7 labels.
+DIM_CENTROIDS: dict[str, tuple[float, float, float]] = {
+    "NEUTRAL": (-0.308, -0.215, -0.016),
+    "HAPPY": (-0.302, 0.286, 0.334),
+    "SAD": (-0.330, -0.064, 0.060),
+    "ANGRY": (-0.546, 0.516, 0.544),
+    "FEARFUL": (-0.384, 0.352, 0.352),
+    "DISGUSTED": (-0.454, 0.156, 0.250),
+    "SURPRISED": (-0.342, 0.358, 0.396),
+}
+
+
+def _clamp(x: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, x))
+
+
+def nearest_label(valence: float, arousal: float, dominance: float) -> str:
+    """Closest RAVDESS-emotion centroid — display only (~36% accurate)."""
+    return min(
+        DIM_CENTROIDS,
+        key=lambda k: sum((a - b) ** 2 for a, b in zip((valence, arousal, dominance), DIM_CENTROIDS[k])),
+    )
+
+
+def map_dimensions(valence: float, arousal: float, dominance: float) -> MusicParams:
+    """Phase 1.2: continuous signed VAD (-1..1) -> music parameters."""
+    v = _clamp(float(valence), -1.0, 1.0)
+    a = _clamp(float(arousal), -1.0, 1.0)
+    d = _clamp(float(dominance), -1.0, 1.0)
+
+    bpm = int(round(_clamp(BPM_BASE + BPM_PER_AROUSAL * a, BPM_MIN, BPM_MAX)))
+
+    major = v >= VALENCE_MAJOR_MIN
+    keyscale = "C Major" if major else "A Minor"
+    mood = "bright" if major else "somber"
+
+    if a < AROUSAL_CALM_MAX:
+        groove = f"slow calm {mood} ambient instrumental, soft pads, gentle pulse"
+    elif a < AROUSAL_MID_MAX:
+        groove = f"mid-tempo {mood} groove instrumental, warm keys, steady rhythm"
+    else:
+        groove = f"energetic driving {mood} instrumental, punchy drums"
+
+    if d < DOMINANCE_SPARSE_MAX:
+        instr = "sparse gentle instruments"
+    elif d < DOMINANCE_FULL_MIN:
+        instr = "warm full arrangement"
+    else:
+        instr = "big confident full-band arrangement"
+
+    return MusicParams(
+        label=nearest_label(v, a, d),
+        valence=v,
+        arousal=a,
+        dominance=d,
+        bpm=bpm,
+        keyscale=keyscale,
+        caption=f"{groove}, {instr}, intro verse chorus outro",
+        source="dimensions",
+    )

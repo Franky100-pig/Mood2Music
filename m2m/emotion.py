@@ -7,12 +7,13 @@ such as `<|HAPPY|>` for each utterance, alongside ASR text and language ID.
 from __future__ import annotations
 
 import time
-import wave
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import sherpa_onnx
+
+from .audio import read_wav as _read_wav
 
 MODEL_DIR_NAME = "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17"
 
@@ -48,20 +49,6 @@ class EmotionResult:
     event: str
     audio_seconds: float
     latency_ms: float
-
-
-def _read_wav(path: str | Path) -> tuple[np.ndarray, int]:
-    with wave.open(str(path), "rb") as w:
-        sr = w.getframerate()
-        channels = w.getnchannels()
-        width = w.getsampwidth()
-        raw = w.readframes(w.getnframes())
-    if width != 2:
-        raise ValueError(f"expected 16-bit PCM wav, got {width * 8}-bit")
-    audio = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
-    if channels > 1:
-        audio = audio.reshape(-1, channels).mean(axis=1)
-    return audio, sr
 
 
 class SenseVoiceRecognizer:
