@@ -36,12 +36,16 @@ valence/arousal(/dominance) signal that is actually worth driving music with.
 ### 1.1 SER model bake-off (speaker-independent, RAVDESS + Mandarin set)
 - [x] baseline recorded: SenseVoiceSmall int8 → 20.3% mapped-label on RAVDESS,
       1337/1440 `EMO_UNKNOWN`
-- [ ] **audeering w2v2 dimensional** (`audeering/w2v2-how-to`, wav2vec2-large
-      MSP-Podcast): outputs valence/arousal/dominance directly.
-      Weights CC BY-NC-SA 4.0 — research/personal use; commercial needs a license.
-      Needs torch + transformers (extra install vs. sherpa-onnx).
+- [x] **audeering w2v2 dimensional** (`audeering/w2v2-how-to`, wav2vec2-large
+      MSP-Podcast): 1440 RAVDESS clips. Arousal orders correctly (calm 0.35 →
+      angry 0.76). Valence weak (all means 0.23–0.36, "valence gap").
+      Speaker-independent nearest-centroid [A,D,V]: 8-class acc 35.7% / UAR
+      36.3%; 7-class acc 38.2% / UAR 36.4% (vs SenseVoice 20.3%).
+      No EMO_UNKNOWN. Weights CC BY-NC-SA 4.0 — research/personal only.
+      Needs torch + transformers. Details: `experiments/README.md`.
 - [ ] **emotion2vec** (ACL 2024, 1.2k★) frozen features + linear probe
-      (optionally frame-level, 50 Hz) — candidate for continuous VAD regression.
+      (optionally frame-level, 50 Hz) — candidate for better categorical /
+      continuous VAD, and to fix the valence gap.
 - [ ] protocol: split **by actor** (speaker-independent); report UA / WA / UAR;
       map continuous valence → positive/negative for comparison with labels.
 - [ ] sanity check on `samples/00_tts_happy.wav` and one real Mandarin clip per emotion
