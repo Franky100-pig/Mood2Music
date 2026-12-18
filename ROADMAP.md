@@ -52,11 +52,19 @@ valence/arousal(/dominance) signal that is actually worth driving music with.
 - Gate: one candidate clearly beats 20.3% UAR with ~0 `EMO_UNKNOWN`; numbers
   go into `samples/README.md`.
 
-### 1.2 Continuous mapping (replace the lookup table)
-- [ ] `bpm = f(arousal)`, `keyscale = f(valence)`, instrumentation/energy = `f(dominance)`
-      as clamped functions in `m2m/mapping.py` (linear or piecewise, no 7-way dict)
-- [ ] keep the discrete label as display-only convenience (UI card unchanged)
-- Gate: one call yields a valid ACE-Step config from continuous V alone.
+### 1.2 Continuous mapping (done 2026-12-18)
+- [x] `map_dimensions(valence, arousal, dominance)` in `m2m/mapping.py`
+      (signed inputs): `bpm = clamp(round(95 + 84·a), 60, 160)`;
+      keyscale from valence (weak signal, threshold -0.40 signed);
+      caption buckets from valence/arousal/dominance.
+- [x] discrete label is display-only: `nearest_label()` to RAVDESS centroids;
+      UI emotion chips still use `map_emotion`.
+- [x] wired into the web app: `/api/analyze` returns raw `dimensions` +
+      `plan.source="dimensions"` (falls back to label if the model is missing);
+      `/api/generate` accepts signed VAD + `source` and rebuilds params server-side.
+- Gate met: one call from continuous V alone yields a valid ACE-Step config
+  (unit tests in `tests/test_dimensions.py`).
+- Note: tuning these constants waits for a better valence signal (1.1 emotion2vec).
 
 ### 1.3 Evidence + smoothing (anti-jitter)
 - [ ] confidence / margin from the model; below threshold → hold previous

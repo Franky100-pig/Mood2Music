@@ -6,25 +6,33 @@ Say something; Mood2Music reads the emotion in your voice and generates an
 instrumental track matching it — fully local, no cloud, no account.
 
 ```
-voice.wav ──► SenseVoiceSmall (ONNX, CPU) ──► 7 emotion labels
-                                              │
-                                              ▼
-                                    emotion → music parameter mapping
-                                    (bpm / keyscale / caption prompt)
-                                              │
-                                              ▼
-                                  ACE-Step 1.5 (local) ──► instrumental .flac
+voice.wav ──► SenseVoiceSmall (ONNX, CPU) ──► ASR text + 7-class label (display)
+          └─► audeering wav2vec2 (optional) ─► continuous V / A / D
+                                                      │
+                                                      ▼
+                                        continuous mapping (Phase 1.2)
+                                        bpm=f(arousal) · keyscale=f(valence)
+                                        caption=f(valence, arousal, dominance)
+                                                      │
+                                                      ▼
+                                      ACE-Step 1.5 (local) ──► instrumental .flac
 ```
 
 ## Status
 
-**Phase 0 baseline demo — working locally on Apple Silicon.**
-
-Verified end-to-end up to the generation boundary:
+**Phase 0 baseline done; Phase 1.2 continuous VAD mapping wired in.**
 
 - `SenseVoiceSmall` int8 via `sherpa-onnx`, CPU only: ~60–70 ms to decode a
   3.6 s utterance (RTF ≈ 0.02).
-- A real Chinese test utterance returns `<|HAPPY|>`.
+- `audeering/wav2vec2-large-robust-12-ft-emotion-msp-dim` (optional, 631 MB,
+  torch + transformers) gives continuous valence / arousal / dominance.
+  On RAVDESS, arousal is reliable (calm 0.35 → angry 0.76); valence is weak
+  ("valence gap", 0.23–0.36) and is only used as a gentle hint.
+  Details and the bake-off numbers: [experiments/README.md](experiments/README.md).
+- `map_dimensions(valence, arousal, dominance)` replaces the 7-way lookup:
+  `bpm = clamp(round(95 + 84·arousal), 60, 160)`, keyscale from valence,
+  caption from valence/arousal/dominance buckets. The 7-class label remains
+  display-only (and the UI emotion chips still use `map_emotion`).
 - Emotion → ACE-Step parameter mapping produces a ready-to-run `config.toml`
   (`bpm`, `keyscale`, `caption`, `[Instrumental]`).
 - Generation is executed by calling ACE-Step's official
@@ -39,6 +47,8 @@ uv pip install --python .venv/bin/python -r requirements.txt
 
 # 2. SenseVoice model (155 MB, int8 ONNX)
 ./scripts/download_model.sh
+# optional: continuous VAD model (631 MB, CC BY-NC-SA 4.0; needs torch)
+./scripts/fetch_dim_model.sh
 
 # 3. a test utterance (macOS)
 say -v Tingting -o /tmp/hello.wav --data-format=LEI16@16000 "我今天真的太开心了，拿到奖学金了！"
@@ -68,7 +78,10 @@ Opens <http://127.0.0.1:8787> — a local single-page app:
 
 - click the big button, speak, click again (or upload an audio file)
 - see the ASR text, detected emotion, valence/arousal, BPM / key and caption
-- click a different emotion chip to override the mapping
+- when the VAD model is installed the plan comes from continuous dimensions
+  (`plan.source == "dimensions"`, labelled "连续 VAD" in the result line);
+  otherwise it falls back to the 7-class lookup (`source == "label"`)
+- click a different emotion chip to override the mapping (switches to label path)
 - press **生成音乐** → progress bar + live log → audio player + download
 - recent generations are listed underneath
 
@@ -80,10 +93,10 @@ API (same server):
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/status` | which engines are ready |
-| `POST /api/analyze` | multipart wav → text + emotion + plan |
-| `POST /api/plan` | `{emotion, duration}` → mapping preview |
-| `POST /api/generate` | start a generation job |
+| `GET /api/status` | which engines are ready (`sensevoice_ready`, `dimensional_ready`, `generation_ready`) |
+| `POST /api/analyze` | multipart wav → text + label + `dimensions` (raw 0..1) + `plan` |
+| `POST /api/plan` | `{emotion}` or `{valence, arousal, dominance}` → mapping preview |
+| `POST /api/generate` | `{duration, source, emotion?, valence?, arousal?, dominance?}` → job |
 | `GET /api/jobs/{id}` | poll progress / result |
 | `GET /media/{file}` | generated audio |
 
@@ -103,15 +116,18 @@ API (same server):
 ## Layout
 
 ```
-m2m/emotion.py   SenseVoice recognizer (sherpa-onnx, ONNX int8)
-m2m/mapping.py   emotion → music params (edit this to tune styles)
-m2m/ace.py       config.toml builder + ACE-Step CLI bridge
-m2m/cli.py       CLI demo entry point
-m2m/web.py       FastAPI local web app (job queue + media)
-m2m/static/      single-page frontend (record → analyze → generate → play)
-run_web.sh       one-command launcher
-scripts/         model download
-ROADMAP.md       where this goes next
+m2m/emotion.py     SenseVoice recognizer (sherpa-onnx, ONNX int8)
+m2m/dimensional.py audeering wav2vec2 continuous V/A/D (optional; torch+transformers)
+m2m/audio.py       shared WAV reading / 16 kHz resampling
+m2m/mapping.py     map_emotion (label) + map_dimensions (continuous VAD)
+m2m/ace.py         config.toml builder + ACE-Step CLI bridge
+m2m/cli.py         CLI demo entry point
+m2m/web.py         FastAPI local web app (job queue + media)
+m2m/static/        single-page frontend (record → analyze → generate → play)
+run_web.sh         one-command launcher
+scripts/           model downloads (SenseVoice, audeering dim model)
+experiments/       Phase 1.1 SER bake-off (scripts, README, results)
+ROADMAP.md         where this goes next
 ```
 
 ## Roadmap
@@ -131,4 +147,6 @@ gap and differentiation.
 - This repo: MIT (add LICENSE file before publishing broadly).
 - SenseVoiceSmall: MIT code; weights under FunASR Model Open Source License
   (commercial use allowed under its terms — check the model card).
+- audeering/wav2vec2-large-robust-12-ft-emotion-msp-dim: CC BY-NC-SA 4.0 —
+  research / personal use only.
 - ACE-Step 1.5: MIT.
