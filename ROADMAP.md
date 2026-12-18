@@ -63,3 +63,12 @@ Untouched corner: **voice emotion → local, real-time, closed-loop music**.
 - RAVDESS-style acted corpora ≠ real conversation.
 - License care: MusicGen weights are CC-BY-NC; audeering emotion weights are
   CC-BY-NC-SA. ACE-Step and SenseVoice are the permissive path.
+
+## Findings
+
+- 2026-12-18: SenseVoiceSmall (int8 2024-07-17) on the full RAVDESS speech subset
+  (1440 clips): 20.3% mapped-label accuracy, 1337/1440 `<|EMO_UNKNOWN|>`.
+  fp32 gives the same, so not quantization. Its published SER table doesn't list
+  RAVDESS (CASIA 70.0 WA, CREMA-D 74.0 WA, ESD, IEMOCAP...). It does label a
+  Mandarin happy TTS sentence HAPPY. => SER reliability is a Phase 1 topic;
+  don't use RAVDESS as the Phase 0 emotion demo.

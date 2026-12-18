@@ -5,3 +5,7 @@ __pycache__/
 *.pyc
 .DS_Store
 *.tmp
+
+# RAVDESS test clips are local-only (CC BY-NC-SA 4.0), not committed
+samples/*.wav
+samples/_dl/
