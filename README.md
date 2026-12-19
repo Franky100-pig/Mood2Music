@@ -104,6 +104,30 @@ API (same server):
 | `GET /api/jobs/{id}` | poll progress / result |
 | `GET /media/{file}` | generated audio |
 
+## Desktop app (macOS)
+
+A double-clickable `Mood2Music.app` that wraps the same web UI:
+
+- starts the local Python server if none is running, opens a standalone
+  window (1000×900) on <http://127.0.0.1:8787>
+- reuses an already-running server on port 8787
+- closing the app stops the server it started
+- bundles the microphone permission text (`NSMicrophoneUsageDescription`)
+
+Build it once (needs Node 22 + npm; Electron 34.5.8):
+
+```bash
+cd desktop
+npm install
+node build.mjs
+open dist/Mood2Music-darwin-arm64/Mood2Music.app
+```
+
+The app bundle is ~230 MB. `build.mjs` writes the absolute project root into
+`desktop/project-root.json` (read at runtime; override with `MOOD2MUSIC_HOME`
+if you move the repo). Files: `desktop/main.js` (Electron main), `desktop/build.mjs`
+(`@electron/packager`), `desktop/make_icon.py` (generates `assets/icon.icns`).
+
 ## CLI options
 
 | Option | Meaning |
