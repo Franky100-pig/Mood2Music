@@ -38,8 +38,9 @@ voice.wav ──► SenseVoiceSmall (ONNX, CPU) ──► ASR text + 7-class lab
 - Generation is executed by calling ACE-Step's official
   `python cli.py --config <file>` (see [ACE-Step 1.5](https://github.com/ACE-Music/ACE-Step-1.5)).
 - Measured on Apple Silicon (tier 4, no LM): 10 s → 170 s, 30 s → 171 s,
-  60 s → 203 s wall clock (each run includes ~80 s model load; 60 s FLAC is
-  4.9 MB). Tier 4 allows up to 10 min without the LM; 60 s is well inside.
+  60 s → 190–229 s, 120 s → 223 s (11 MB), 180 s → 251 s (18 MB) wall clock
+  (each run includes ~80 s model load; 60 s FLAC is 4.9 MB). Tier 4 allows
+  up to 10 min without the LM.
 
 ## Quick start
 
