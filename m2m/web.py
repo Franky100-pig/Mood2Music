@@ -163,7 +163,7 @@ async def analyze(audio: UploadFile = File(...)):
     if dims is not None:
         v, a, d = dims.signed()
         plan = _plan_dims(v, a, d, 60, -1)
-        dimensions_payload = {"valence": dims.valence, "arousal": dims.arousal, "dominance": dims.dominance}
+        dimensions_payload = {"valence": dims.valence, "arousal": dims.arousal, "dominance": dims.dominance, "valence_probe": dims.valence_probe}
     else:
         plan = _plan(rec.label, None, 60, -1)
         dimensions_payload = None

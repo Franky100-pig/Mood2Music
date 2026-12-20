@@ -78,5 +78,24 @@ class TestWebResolve(unittest.TestCase):
         self.assertEqual(p.caption, "custom prompt")
 
 
+class TestValenceProbe(unittest.TestCase):
+    def test_probe_weights_load(self):
+        import numpy as np
+
+        from m2m.valence import PROBE_PATH, score_valence
+
+        self.assertTrue(PROBE_PATH.exists())
+        v = score_valence(np.zeros(1024, dtype=np.float32))
+        self.assertTrue(-1.0 <= v <= 1.0)
+
+    def test_signed_prefers_probe_valence(self):
+        from m2m.dimensional import Dimensions
+
+        d = Dimensions(arousal=0.5, dominance=0.5, valence=0.3, valence_probe=0.25)
+        self.assertAlmostEqual(d.signed()[0], 0.25)
+        d2 = Dimensions(arousal=0.5, dominance=0.5, valence=0.3)
+        self.assertAlmostEqual(d2.signed()[0], -0.4)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -25,15 +25,22 @@ MODEL_DIR_NAME = "audeering-w2v2-dim"
 
 @dataclass(frozen=True)
 class Dimensions:
-    """Raw model outputs (audeering order), each in ~0..1."""
+    """Raw model outputs (audeering order), each in ~0..1.
+
+    valence_probe: signed valence (-1..1) from the linear probe on the hidden
+    state (see m2m/valence.py). Used by signed() instead of the weak head
+    valence when present.
+    """
 
     arousal: float
     dominance: float
     valence: float
+    valence_probe: float | None = None
 
     def signed(self) -> tuple[float, float, float]:
-        """(valence, arousal, dominance) mapped to -1..1 for the mapping layer."""
-        return (2.0 * self.valence - 1.0, 2.0 * self.arousal - 1.0, 2.0 * self.dominance - 1.0)
+        """(valence, arousal, dominance), each in -1..1, for the mapping layer."""
+        v = self.valence_probe if self.valence_probe is not None else (2.0 * self.valence - 1.0)
+        return (v, 2.0 * self.arousal - 1.0, 2.0 * self.dominance - 1.0)
 
 
 def model_dir() -> Path:
@@ -91,12 +98,18 @@ def _load():
 def _predict_from_16k(x: np.ndarray) -> Dimensions:
     import torch
 
+    from .valence import score_valence
+
     fe, model = _load()
     inputs = fe(x, sampling_rate=16000, return_tensors="pt")["input_values"]
     with torch.no_grad():
-        out = model(inputs)[1][0].tolist()
-    a, d, v = out  # audeering order: arousal, dominance, valence
-    return Dimensions(arousal=float(a), dominance=float(d), valence=float(v))
+        hidden, logits = model(inputs)
+    a, d, v = logits[0].tolist()  # audeering order: arousal, dominance, valence
+    try:
+        vp = score_valence(hidden[0].numpy())
+    except Exception:  # noqa: BLE001 — probe missing -> fall back to head valence
+        vp = None
+    return Dimensions(arousal=float(a), dominance=float(d), valence=float(v), valence_probe=vp)
 
 
 def predict_dimensions(wav_path: str | Path) -> Dimensions:

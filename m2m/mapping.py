@@ -9,7 +9,7 @@ Two entry points, same output type:
 
 Continuous mapping (first-cut constants, easy to re-tune):
   bpm       = clamp(round(95 + 84 * arousal), 60, 160)
-  keyscale  = major if valence >= VALENCE_MAJOR_MIN else minor   (weak signal)
+  keyscale  = major if valence >= VALENCE_MAJOR_MIN else minor   (probe valence, m2m/valence.py)
   caption   = mood(valence) + energy(arousal) + instrumentation(dominance)
 The discrete label is display-only for the continuous path.
 """
@@ -123,25 +123,27 @@ def all_labels() -> tuple[str, ...]:
 BPM_MIN, BPM_MAX = 60, 160
 BPM_BASE, BPM_PER_AROUSAL = 95.0, 84.0
 
-# Signed thresholds (raw audeering 0..1 in brackets). Valence is currently a
-# WEAK signal (RAVDESS means 0.23..0.36) — keep it as a gentle hint only.
-VALENCE_MAJOR_MIN = -0.40          # raw 0.30
+# Signed thresholds (raw audeering 0..1 in brackets for arousal/dominance).
+# valence now comes from the linear probe on the hidden state (m2m/valence.py):
+# LOSO AUC 0.951 vs 0.698 for the head valence, range ~ -1..1, 0 = pos/neg boundary.
+VALENCE_MAJOR_MIN = 0.0            # probe valence >= 0 -> major / bright
 AROUSAL_CALM_MAX = -0.10           # raw 0.45
 AROUSAL_MID_MAX = 0.20             # raw 0.60
 DOMINANCE_SPARSE_MAX = 0.10        # raw 0.55
 DOMINANCE_FULL_MIN = 0.30          # raw 0.65
 
-# Display-only class centroids in signed (valence, arousal, dominance) space,
-# estimated from the full RAVDESS run (experiments/audeering_ravdess_results).
-# CALM is merged into NEUTRAL to match the UI's 7 labels.
+# Display-only class centroids in signed (valence, arousal, dominance) space.
+# valence = tanh(probe LOSO mean per emotion); arousal/dominance from the
+# audeering head (experiments/audeering_ravdess_results). CALM merged into
+# NEUTRAL to match the UI's 7 labels.
 DIM_CENTROIDS: dict[str, tuple[float, float, float]] = {
-    "NEUTRAL": (-0.308, -0.215, -0.016),
-    "HAPPY": (-0.302, 0.286, 0.334),
-    "SAD": (-0.330, -0.064, 0.060),
-    "ANGRY": (-0.546, 0.516, 0.544),
-    "FEARFUL": (-0.384, 0.352, 0.352),
-    "DISGUSTED": (-0.454, 0.156, 0.250),
-    "SURPRISED": (-0.342, 0.358, 0.396),
+    "NEUTRAL": (0.427, -0.215, -0.016),
+    "HAPPY": (0.567, 0.286, 0.334),
+    "SAD": (-0.405, -0.064, 0.060),
+    "ANGRY": (-0.569, 0.516, 0.544),
+    "FEARFUL": (-0.516, 0.352, 0.352),
+    "DISGUSTED": (-0.594, 0.156, 0.250),
+    "SURPRISED": (0.649, 0.358, 0.396),
 }
 
 
@@ -150,10 +152,18 @@ def _clamp(x: float, lo: float, hi: float) -> float:
 
 
 def nearest_label(valence: float, arousal: float, dominance: float) -> str:
-    """Closest RAVDESS-emotion centroid — display only (~36% accurate)."""
+    """Closest RAVDESS-emotion centroid — display only (rough).
+
+    Distances are scaled per dimension so the saturating valence probe does not
+    dominate the display label.
+    """
+    scales = (0.5, 0.3, 0.3)  # valence, arousal, dominance
     return min(
         DIM_CENTROIDS,
-        key=lambda k: sum((a - b) ** 2 for a, b in zip((valence, arousal, dominance), DIM_CENTROIDS[k])),
+        key=lambda k: sum(
+            ((x - y) / s) ** 2
+            for x, y, s in zip((valence, arousal, dominance), DIM_CENTROIDS[k], scales)
+        ),
     )
 
 
