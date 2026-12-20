@@ -99,12 +99,30 @@ API (same server):
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/status` | which engines are ready (`sensevoice_ready`, `dimensional_ready`, `generation_ready`) |
+| `GET /api/status` | which engines are ready (`sensevoice_ready`, `dimensional_ready`, `generation_ready`, plus `worker_enabled` / `worker_ready`) |
 | `POST /api/analyze` | multipart wav → text + label + `dimensions` (raw 0..1) + `plan` |
 | `POST /api/plan` | `{emotion}` or `{valence, arousal, dominance}` → mapping preview |
 | `POST /api/generate` | `{duration, source, emotion?, valence?, arousal?, dominance?}` → job |
 | `GET /api/jobs/{id}` | poll progress / result |
 | `GET /media/{file}` | generated audio |
+
+## Generation backend: resident worker
+
+Generation runs through a **resident ACE-Step worker** by default: a long-lived
+process (in ACE-Step's venv) that loads the DiT model once and reuses it for
+every job. The server warms it in the background at startup, so the ~90 s model
+load overlaps with recording and even the first generation does not pay it
+again. Each subsequent job skips the reload entirely.
+
+Measured on Apple Silicon (120 s track): old CLI `python cli.py --config` ≈
+223–230 s end-to-end (≈90 s of that was model reload); resident worker steady
+state ≈146 s, with `dit_offload_time_cost = 0`. A 30 s track through the web
+API completes in ≈91 s. Output parameters mirror the CLI config path exactly
+(8 steps, FLAC, `shift=3.0`, all CoT/LM paths off).
+
+Set `MOOD2MUSIC_WORKER=0` to fall back to the old per-job CLI subprocess (also
+used automatically if the worker fails). The worker is a child of the web
+server and is stopped when the server/app exits.
 
 ## Desktop app (macOS)
 
