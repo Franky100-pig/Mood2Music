@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <title>Mood2Music — voice emotion to music</title>
-<meta name="description" content="A local, privacy-first demo that turns the emotion in your voice into a generated music track. Static showcase — nothing is uploaded or stored.">
+<meta name="description" content="Turn the emotion in your voice into music, entirely in your browser. Nothing is uploaded or stored.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2360a5fa'/%3E%3Cpath d='M8 19c1.5 3 4 4.5 7 4.5s5.5-1.5 7-4.5M11 12v3M15 10v6M19 12v3' stroke='%23fff' stroke-width='2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
 <style>
   :root{--blue:#3b82f6;--blue-2:#60a5fa;--blue-deep:#1d4ed8;--ink:#0f172a;--muted:#64748b;
@@ -37,6 +37,7 @@
   .privacy{display:inline-flex;align-items:center;gap:var(--s2);font-size:13px;color:var(--blue-deep);background:rgba(239,246,255,.8);border:1px solid var(--blue);border-radius:999px;padding:var(--s2) var(--s4);margin-top:var(--s3)}
   .card{border:1px solid var(--glass-edge);border-radius:20px;padding:var(--s5);background:var(--glass);backdrop-filter:blur(26px) saturate(1.4);-webkit-backdrop-filter:blur(26px) saturate(1.4);box-shadow:var(--shadow);margin-bottom:var(--s5)}
   h2{font-size:20px;font-weight:600;margin:0 0 var(--s4)}
+  h2 .sub{font-size:13px;font-weight:400;color:var(--muted);margin-left:8px}
   .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s3)}
   .step{border-radius:12px;border:1px solid var(--line);background:var(--glass-strong);padding:var(--s4)}
   .step .n{font-size:12px;color:var(--blue-deep);font-weight:600;letter-spacing:.06em}
@@ -48,13 +49,36 @@
   .dot{width:10px;height:10px;border-radius:50%}
   .track .name{font-weight:600;font-size:14px}
   .track .meta{margin-left:auto;font-size:12px;color:var(--muted)}
-  .track .cap{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--muted);line-height:1.55;margin:0 0 var(--s3);min-height:36px}
   .track audio{width:100%;height:36px}
   .note{font-size:13px;color:var(--muted);line-height:1.75}
   .note b{color:var(--ink);font-weight:600}
   .bar{height:1px;background:var(--line);margin:var(--s6) 0}
   footer{text-align:center;color:var(--muted);font-size:12px;line-height:1.8}
   a{color:var(--blue-deep)}
+  /* Try-it workspace */
+  .drop{border:2px dashed rgba(59,130,246,.35);border-radius:16px;background:rgba(255,255,255,.5);padding:var(--s6) var(--s4);text-align:center;cursor:pointer;transition:border-color .2s,background .2s}
+  .drop:hover,.drop.drag{border-color:var(--blue);background:rgba(239,246,255,.7)}
+  .drop .ic{width:44px;height:44px;margin:0 auto var(--s3);border-radius:12px;background:linear-gradient(135deg,var(--blue-2),var(--blue-deep));display:flex;align-items:center;justify-content:center}
+  .drop .ic svg{width:22px;height:22px}
+  .drop .t{font-size:15px;font-weight:600;margin-bottom:4px}
+  .drop .d{font-size:12px;color:var(--muted)}
+  .row{display:flex;gap:var(--s3);align-items:center;flex-wrap:wrap;margin-top:var(--s4)}
+  .btn{border:0;border-radius:10px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;background:var(--blue-deep);color:#fff;transition:opacity .2s,transform .1s}
+  .btn:hover{opacity:.9}.btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn.ghost{background:rgba(239,246,255,.9);color:var(--blue-deep);border:1px solid var(--blue)}
+  .status{font-size:13px;color:var(--muted);min-height:20px;line-height:1.5}
+  .status.err{color:#b91c1c}
+  .progress{height:6px;border-radius:99px;background:rgba(148,163,184,.2);overflow:hidden;margin-top:var(--s3);display:none}
+  .progress.on{display:block}
+  .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--blue-2),var(--blue-deep));width:0;transition:width .25s}
+  .result{margin-top:var(--s5);border-top:1px solid var(--line);padding-top:var(--s5);display:none}
+  .result.on{display:block}
+  .chips{display:flex;gap:var(--s2);flex-wrap:wrap;margin-bottom:var(--s4)}
+  .badge{font-size:12px;padding:var(--s1) var(--s3);border-radius:999px;background:rgba(239,246,255,.9);color:var(--blue-deep);border:1px solid var(--line)}
+  .player{width:100%;margin:var(--s3) 0}
+  .result audio{width:100%}
+  .honest{font-size:12px;color:var(--muted);line-height:1.7;border-left:3px solid var(--blue-2);padding-left:var(--s3);margin-top:var(--s4)}
   @media(max-width:640px){.steps{grid-template-columns:repeat(2,1fr)}.tracks{grid-template-columns:1fr}}
 </style>
 </head>
@@ -63,13 +87,37 @@
 <div class="wrap">
   <header>
     <div class="brand"><span class="logo"></span>Mood2Music</div>
-    <div><span class="chip clickable" id="langBtn" title="Switch language">中文</span></div>
+    <div><span class="chip clickable" id="langBtn" title="Switch language">ZH</span></div>
   </header>
 
   <section class="hero">
     <h1 data-i18n-html="hero">Speak a feeling. Get a <em>soundtrack</em>.</h1>
     <p class="lede" data-i18n="lede"></p>
     <div class="privacy" data-i18n="privacy"></div>
+  </section>
+
+  <section class="card" id="tryCard">
+    <h2 data-i18n-html="tryTitle"></h2>
+    <div class="drop" id="drop">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0L8 7m4-4 4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></div>
+      <div class="t" data-i18n="dropTitle"></div>
+      <div class="d" data-i18n="dropDesc"></div>
+      <input type="file" id="file" accept="audio/*" hidden>
+    </div>
+    <div class="row">
+      <button class="btn" id="goBtn" disabled data-i18n="goBtn"></button>
+      <button class="btn ghost" id="recBtn" data-i18n="recBtn"></button>
+      <span class="status" id="status"></span>
+    </div>
+    <div class="progress" id="progress"><i id="bar"></i></div>
+    <div class="result" id="result">
+      <div class="chips" id="chips"></div>
+      <audio id="player" controls></audio>
+      <div class="row">
+        <a class="btn" id="dl" download="mood2music.wav" data-i18n="dlBtn"></a>
+      </div>
+      <p class="honest" data-i18n-html="honest"></p>
+    </div>
   </section>
 
   <section class="card">
@@ -90,84 +138,247 @@
 
   <div class="bar"></div>
   <footer>
-    <div data-i18n="footer"></div>
-    <div style="margin-top:8px">ACE-Step 1.5 · audeering wav2vec2 · sherpa-onnx — MIT / CC BY-NC-SA</div>
+    <div data-i18n-html="footer"></div>
+    <div style="margin-top:8px">ACE-Step 1.5 · audeering wav2vec2 · transformers.js — MIT / CC BY-NC-SA</div>
   </footer>
 </div>
 
-<script>
-/* Static showcase. No fetch, no analytics, no storage of user data. */
+<script type="module">
+import { LIBRARY } from './library.js';
+import { labelsToVAD, vadToParams, pickTrack, renderArrangement, encodeWAV } from './arrange.js';
+
 const I18N={
   en:{
     hero:'Speak a feeling. Get a <em>soundtrack</em>.',
-    lede:'Mood2Music reads the emotion in your voice — not just the words — and turns it into an instrumental track. It runs on your own machine, end to end.',
-    privacy:'This page is static: no recording, no upload, no data stored.',
+    lede:'Mood2Music reads the emotion in your voice — not just the words — and shapes a piece of music around it. It all happens in your browser.',
+    privacy:'Nothing is uploaded. Nothing is stored. Close the tab and it is gone.',
+    tryTitle:'Try it <span class="sub">runs fully on your device</span>',
+    dropTitle:'Drop a voice clip here, or click to choose',
+    dropDesc:'A few seconds of speech in Mandarin or English works best.',
+    goBtn:'Make music', recBtn:'Record',
+    dlBtn:'Download WAV',
+    honest:'<b>How this works, honestly:</b> a small on-device model reads your voice; the music is an arrangement of real ACE-Step-generated recordings, adapted by tempo and crossfade — not a brand-new synthesis. <b>Emotion reading is approximate</b> (a compact browser model, ~4/6 correct on our test clips) — treat it as a mood, not a verdict. Your audio stays in memory and is never sent anywhere.',
+    statusIdle:'Model loads on first use (~95 MB, cached by your browser after that).',
+    statusLoading:'Loading the emotion model…',
+    statusReady:'Ready. Choose or record a clip.',
+    statusAnalyzing:'Reading the emotion in your voice…',
+    statusArranging:'Shaping the music…',
+    statusDone:'Done. Play or download your track.',
+    statusErr:'Something went wrong: ',
+    noFile:'Choose an audio file first.',
+    recStop:'Stop recording',
     howTitle:'How it works',
     steps:[
-      ['01','Record or upload','A short voice clip, in Mandarin or English.'],
-      ['02','Read the voice','Continuous valence / arousal from acoustic features — tone, not text.'],
-      ['03','Map to music','Valence and arousal pick BPM, key and a structure caption.'],
-      ['04','Generate','ACE-Step 1.5 renders an instrumental track, locally.'],
+      ['01','Your voice','A short clip, in Mandarin or English.'],
+      ['02','Read the emotion','An on-device model reads 6 emotion classes from the tone of your voice.'],
+      ['03','Map to music','Emotion becomes valence / arousal, then tempo and a matching recording.'],
+      ['04','Arrange & download','Tempo shift + crossfade produce a unique WAV you can take with you.'],
     ],
-    samplesTitle:'Generated samples',
-    samplesNote:'Real 20-second excerpts from tracks generated by the app. Press play — everything you hear is served as a plain audio file from this static page.',
-    whyTitle:'Why it is privacy-first',
-    why:'The interactive version runs entirely on your computer: the voice model, the emotion model and the music generator are all local. Nothing is uploaded and no account is required. <b>This showcase page is even simpler</b> — it is pure HTML with a few audio files, so it cannot collect anything even if it wanted to.',
-    footer:'Mood2Music · local demo · voice emotion → music generation · <a href="https://github.com/Franky100-pig/Mood2Music" target="_blank" rel="noopener">source on GitHub</a>',
-    trackName:{happy:'Happy',sad:'Sad',calm:'Calm',bright:'Bright'},
+    samplesTitle:'Source recordings',
+    samplesNote:'Real excerpts from tracks generated by ACE-Step in the desktop app. The arranger reuses these as its palette.',
+    whyTitle:'Why privacy-first',
+    why:'The emotion model runs <b>inside your browser</b> using WebGPU/WASM. Your voice is decoded in memory, never uploaded, and never written to storage. The model weights are downloaded from a public mirror and cached by the browser; they contain no user data. <b>Closing the tab clears your audio, the result, and the page state.</b>',
+    footer:'Mood2Music · browser demo · voice emotion → music · <a href="https://github.com/Franky100-pig/Mood2Music" target="_blank" rel="noopener">source on GitHub</a>',
+    labels:{HAPPY:'Happy',SAD:'Sad',ANGRY:'Angry',FEAR:'Fear',DISGUST:'Disgust',NEUTRAL:'Neutral'},
+    detected:'Emotion', params:'Tempo', matched:'Matched',
   },
   zh:{
     hero:'说出此刻的心情，生成一首<em>属于此刻</em>的音乐。',
-    lede:'Mood2Music 读的是你声音里的情绪，不只是你说的话，然后把它变成一首纯音乐。整个流程都在你自己的设备上完成。',
-    privacy:'这是一个静态页面：不录音、不上传、不存储任何数据。',
+    lede:'Mood2Music 读的是你声音里的情绪，不只是你说的话，然后在浏览器里把它变成一段音乐。整个过程都在你的设备上完成。',
+    privacy:'不上传、不存储。关掉页面，一切消失。',
+    tryTitle:'试试看 <span class="sub">完全在你设备上运行</span>',
+    dropTitle:'把语音拖到这里，或点击选择',
+    dropDesc:'几秒钟的中文或英文语音效果最好。',
+    goBtn:'生成音乐', recBtn:'录音',
+    dlBtn:'下载 WAV',
+    honest:'<b>诚实说明原理：</b>一个小型模型在设备上读你的声音；音乐是把真实 ACE-Step 生成的曲子按情绪做变速和交叉淡化的编排，不是从零合成。<b>情绪识别只是近似</b>（紧凑的浏览器模型，在我们的测试片段上约 4/6 正确）——请当作一种氛围参考，不是定论。你的音频只留在内存里，绝不发送出去。',
+    statusIdle:'首次使用会加载模型（约 95 MB，之后由浏览器缓存）。',
+    statusLoading:'正在加载情绪模型…',
+    statusReady:'就绪。选择或录制一段语音。',
+    statusAnalyzing:'正在读懂你声音里的情绪…',
+    statusArranging:'正在编排音乐…',
+    statusDone:'完成。播放或下载你的曲子。',
+    statusErr:'出错了：',
+    noFile:'请先选择一个音频文件。',
+    recStop:'停止录音',
     howTitle:'它是怎么工作的',
     steps:[
-      ['01','录音或上传','一小段中文或英文语音。'],
-      ['02','读懂声音','从声学特征读出连续效价 / 唤醒度——看语气，不看文字。'],
-      ['03','映射成音乐','效价和唤醒度决定 BPM、调性和结构描述。'],
-      ['04','生成曲目','ACE-Step 1.5 在本地渲染出纯音乐。'],
+      ['01','你的声音','一小段中文或英文语音。'],
+      ['02','读懂情绪','设备上的模型从语气里读出 6 类情绪。'],
+      ['03','映射成音乐','情绪变成效价/唤醒度，再决定速度和匹配的曲子。'],
+      ['04','编排与下载','变速 + 交叉淡化生成一段独一无二的 WAV，你可以带走。'],
     ],
-    samplesTitle:'生成样例',
-    samplesNote:'以下是 app 真实生成的曲目节选，每段 20 秒。点开即播——你听到的所有声音都只是这个静态页面上的普通音频文件。',
+    samplesTitle:'素材曲目',
+    samplesNote:'这些是桌面 app 里由 ACE-Step 真实生成的曲目节选，编排器把它们当作调色板。',
     whyTitle:'为什么隐私优先',
-    why:'可交互版本完全在你电脑上运行：语音模型、情绪模型和音乐生成器都在本地，不上传、不需要账号。<b>而这个展示页更简单</b>——它只有 HTML 和几个音频文件，想收集数据也做不到。',
-    footer:'Mood2Music · 本地 demo · 语音情绪 → 音乐生成 · <a href="https://github.com/Franky100-pig/Mood2Music" target="_blank" rel="noopener">GitHub 源码</a>',
-    trackName:{happy:'开心',sad:'难过',calm:'平静',bright:'明亮'},
+    why:'情绪模型用 WebGPU/WASM <b>在你的浏览器里</b>运行。你的声音在内存中解码，不上传、不写入存储。模型权重从公共镜像下载并由浏览器缓存，其中不含任何用户数据。<b>关掉页面会清掉你的音频、结果和页面状态。</b>',
+    footer:'Mood2Music · 浏览器 demo · 语音情绪 → 音乐 · <a href="https://github.com/Franky100-pig/Mood2Music" target="_blank" rel="noopener">GitHub 源码</a>',
+    labels:{HAPPY:'开心',SAD:'难过',ANGRY:'愤怒',FEAR:'恐惧',DISGUST:'厌恶',NEUTRAL:'平静'},
+    detected:'情绪', params:'速度', matched:'匹配',
   },
 };
+
+const $=id=>document.getElementById(id);
 let lang='en';
 const TRACKS=[
-  {key:'happy',color:'#f59e0b',meta:'112 BPM · C Major',cap:'warm gentle ambient piano, seamless flow, no abrupt breaks'},
-  {key:'sad',color:'#3b82f6',meta:'80 BPM · A Minor',cap:'slow calm somber ambient, long gentle fade out'},
-  {key:'calm',color:'#64748b',meta:'67 BPM · C Major',cap:'seamless flow, steady atmosphere throughout'},
-  {key:'bright',color:'#60a5fa',meta:'98 BPM · C Major',cap:'continuous evolving texture, smooth gradual transitions'},
+  {key:'happy',color:'#f59e0b',meta:'112 BPM · C Major'},
+  {key:'sad',color:'#3b82f6',meta:'80 BPM · A Minor'},
+  {key:'neutral',color:'#64748b',meta:'67 BPM · C Major'},
+  {key:'angry',color:'#ef4444',meta:'132 BPM · E Minor'},
+  {key:'fear',color:'#8b5cf6',meta:'100 BPM · C Minor'},
+  {key:'disgust',color:'#64748b',meta:'88 BPM · F# Minor'},
 ];
+const t=(k)=>I18N[lang][k];
+function setText(id,key){const el=$(id);if(el)el.textContent=t(key);}
+function setStatus(msg,err){const s=$('status');s.textContent=msg;s.className='status'+(err?' err':'');}
+
 function render(){
   const d=I18N[lang];
   document.documentElement.lang=lang==='en'?'en':'zh-CN';
-  $('langBtn').textContent=lang==='en'?'中文':'EN';
+  $('langBtn').textContent=lang==='en'?'ZH':'EN';
   document.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=d[el.dataset.i18n]||''});
   document.querySelectorAll('[data-i18n-html]').forEach(el=>{el.innerHTML=d[el.dataset.i18nHtml]||''});
-  const steps=$('steps'); steps.innerHTML='';
-  for(const [n,t,desc] of d.steps){
-    const el=document.createElement('div'); el.className='step';
-    el.innerHTML=`<div class="n">${n}</div><div class="t">${t}</div><div class="d">${desc}</div>`;
+  const steps=$('steps');steps.innerHTML='';
+  for(const [n,tt,desc] of d.steps){
+    const el=document.createElement('div');el.className='step';
+    el.innerHTML=`<div class="n">${n}</div><div class="t">${tt}</div><div class="d">${desc}</div>`;
     steps.appendChild(el);
   }
-  const box=$('tracks'); box.innerHTML='';
+  const box=$('tracks');box.innerHTML='';
   for(const tr of TRACKS){
-    const el=document.createElement('div'); el.className='track';
+    const el=document.createElement('div');el.className='track';
+    const name=(LIBRARY.find(x=>x.key===tr.key)||{label:d.labels}).label;
+    const nm=name&&name[lang]?name[lang]:(d.labels[tr.key.toUpperCase()]||tr.key);
     el.innerHTML=`<div class="top"><span class="dot" style="background:${tr.color}"></span>`+
-      `<span class="name">${d.trackName[tr.key]}</span><span class="meta">${tr.meta}</span></div>`+
-      `<p class="cap">${tr.cap}</p><audio controls preload="none" src="audio/${tr.key}.flac"></audio>`;
+      `<span class="name">${nm}</span><span class="meta">${tr.meta}</span></div>`+
+      `<audio controls preload="none" src="audio/library/${tr.key}.flac"></audio>`;
     box.appendChild(el);
   }
-  document.querySelector('[data-i18n-html="why"]').innerHTML=d.why;
-  document.querySelector('[data-i18n="footer"]').innerHTML=d.footer;
 }
-const $=id=>document.getElementById(id);
 $('langBtn').addEventListener('click',()=>{lang=lang==='en'?'zh':'en';render()});
 render();
+
+// ---- worker lifecycle ----
+let worker=null, modelReady=false;
+function ensureWorker(){
+  if(worker)return;
+  worker=new Worker('./worker.js',{type:'module'});
+  worker.onmessage=(e)=>{
+    const m=e.data||{};
+    if(m.type==='progress'){
+      $('progress').classList.add('on');
+      const pct=Math.round((m.progress||0)*100);
+      $('bar').style.width=pct+'%';
+      if(pct<100)setStatus(t('statusLoading')+(m.file?' '+pct+'%':''));
+    } else if(m.type==='ready'){
+      modelReady=true;$('progress').classList.remove('on');
+      setStatus(t('statusReady'));
+    } else if(m.type==='error'){
+      setStatus(String(t('statusErr'))+m.error,true);
+    }
+  };
+  setStatus(t('statusLoading'));
+  const modelHost=new URLSearchParams(location.search).get('modelHost')||'https://hf-mirror.com';
+  worker.postMessage({type:'init',id:1,remoteHost:modelHost});
+}
+
+// ---- input handling ----
+let selectedFile=null;
+function activate(file){
+  if(!file||!file.type.startsWith('audio/')){setStatus(t('noFile'),true);return;}
+  selectedFile=file;
+  $('goBtn').disabled=false;
+  setStatus(modelReady?t('statusReady'):t('statusIdle'));
+}
+$('drop').addEventListener('click',()=>$('file').click());
+$('file').addEventListener('change',e=>{if(e.target.files[0])activate(e.target.files[0]);});
+['dragenter','dragover'].forEach(ev=>$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').classList.add('drag')}));
+['dragleave','drop'].forEach(ev=>$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').classList.remove('drag')}));
+$('drop').addEventListener('drop',e=>{if(e.dataTransfer.files[0])activate(e.dataTransfer.files[0]);});
+
+// ---- recording ----
+let rec=null,chunks=[];
+$('recBtn').addEventListener('click',async()=>{
+  if(rec){rec.stop();return;}
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    chunks=[];rec=new MediaRecorder(stream);
+    rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    rec.onstop=()=>{
+      stream.getTracks().forEach(x=>x.stop());
+      const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});
+      activate(new File([blob],'recording.webm',{type:blob.type}));
+      $('recBtn').textContent=t('recBtn');
+      rec=null;
+    };
+    rec.start();
+    $('recBtn').textContent=t('recStop');
+    setStatus(t('statusReady'));
+  }catch(err){setStatus(String(t('statusErr'))+err.message,true);}
+});
+
+// ---- decode any audio file to 16k mono ----
+async function decodeTo16k(file){
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const buf=await ctx.decodeAudioData(await file.arrayBuffer());
+  const src=buf.getChannelData(0),sr=buf.sampleRate,target=16000;
+  const n=Math.floor(src.length*target/sr);
+  const out=new Float32Array(n);
+  for(let i=0;i<n;i++)out[i]=src[Math.floor(i*sr/target)];
+  await ctx.close();
+  return out;
+}
+
+// ---- main flow ----
+$('goBtn').addEventListener('click',async()=>{
+  if(!selectedFile){setStatus(t('noFile'),true);return;}
+  ensureWorker();
+  $('goBtn').disabled=true;
+  $('result').classList.remove('on');
+  try{
+    if(!modelReady){
+      setStatus(t('statusLoading'));
+      await new Promise((resolve,reject)=>{
+        const onMsg=e=>{const m=e.data;if(m.type==='ready'){cleanup();resolve()}else if(m.type==='error'){cleanup();reject(new Error(m.error))}};
+        const cleanup=()=>worker.removeEventListener('message',onMsg);
+        worker.addEventListener('message',onMsg);
+      });
+    }
+    setStatus(t('statusAnalyzing'));
+    const audio=await decodeTo16k(selectedFile);
+    const labels=await new Promise((resolve,reject)=>{
+      const onMsg=e=>{const m=e.data;if(m.type==='result'){cleanup();resolve(m.labels)}else if(m.type==='error'){cleanup();reject(new Error(m.error))}};
+      const cleanup=()=>worker.removeEventListener('message',onMsg);
+      worker.addEventListener('message',onMsg);
+      worker.postMessage({type:'classify',id:3,audio,samplingRate:16000},[audio.buffer]);
+    });
+    setStatus(t('statusArranging'));
+    const vad=labelsToVAD(labels);
+    const params=vadToParams(vad);
+    const track=pickTrack(vad,LIBRARY);
+    const actx=new (window.AudioContext||window.webkitAudioContext)();
+    const resp=await fetch(track.file);
+    const decoded=await actx.decodeAudioData(await resp.arrayBuffer());
+    const rendered=await renderArrangement(actx,decoded,vad,params,20);
+    const wav=encodeWAV(rendered.buffer);
+    if($('player').src)URL.revokeObjectURL($('player').src);
+    const url=URL.createObjectURL(wav);
+    $('player').src=url;
+    $('dl').href=url;
+    const top=[...labels].sort((a,b)=>b.score-a.score)[0];
+    $('chips').innerHTML=
+      `<span class="badge">${t('detected')}: ${t('labels')[top.label]||top.label} ${Math.round(top.score*100)}%</span>`+
+      `<span class="badge">${t('params')}: ${rendered.meta.actualBpm} BPM · ${params.keyscale}</span>`+
+      `<span class="badge">${t('matched')}: ${(track.label&&track.label[lang])||track.key}</span>`;
+    $('result').classList.add('on');
+    setStatus(t('statusDone'));
+    await actx.close();
+  }catch(err){
+    setStatus(String(t('statusErr'))+(err&&err.message||err),true);
+  }finally{
+    $('goBtn').disabled=false;
+  }
+});
 </script>
 </body>
 </html>
