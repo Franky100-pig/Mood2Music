@@ -99,3 +99,30 @@ Smoke after switching (`samples/`): `04_sad.wav` → SAD · 80 BPM · **A Minor*
 Caveat: the probe is **in-domain** (trained on RAVDESS labels, validated on
 unseen speakers only). It has not been validated on Chinese spontaneous speech;
 a Chinese eval set is the next check. 16 unit tests pass.
+
+## Continuity wording in captions (2026-12-20)
+
+"system prompt" in this project = the ACE-Step **caption** (no LLM system prompt).
+To make a track flow more continuously, the section-by-section wording
+("intro, verse, chorus, breakdown, outro") in the three arousal buckets was
+replaced with continuity language ("seamless flow, smooth gradual transitions
+between sections, continuous evolving texture, no abrupt breaks, steady
+atmosphere throughout, long gentle fade out" — calm; "continuous flowing
+arrangement, gradual build with evolving layers, cohesive groove throughout,
+smooth outro fade" — mid; "continuous driving arrangement, no abrupt cuts,
+cohesive energy throughout, smooth ending" — high).
+
+Same input / same seed → new 60 s render, measured with 1 s windows:
+
+| track (60 s) | 1s-RMS mean step | max step | jumps >2 dB | centroid mean | centroid step |
+|---|---:|---:|---:|---:|---:|
+| sad, old structured | 3.61 dB | 30.0 | 40 | 861 Hz | 243 Hz |
+| **sad, continuity** | **2.82 dB** | 24.7 | **28** | 562 Hz | **94 Hz** |
+| happy, old structured | 2.27 dB | 23.6 | 22 | 2361 Hz | 1340 Hz |
+| **happy, continuity** | **1.85 dB** | 21.7 | **16** | 2121 Hz | **799 Hz** |
+
+Both buckets: fewer loudness/spectral jumps, smoother centroid motion. Caveat:
+one seed per condition, two tracks — a proxy metric (loudness/spectral
+smoothness), not a listening test; continuity wording also biases darker/warmer
+(centroid down 15–35%). Old happy seed 21.7 vs 23.6 max etc. Saved as
+`780bc3a1…flac` (sad) and `b0ac0bd1…flac` (happy) in `out/ace/`.

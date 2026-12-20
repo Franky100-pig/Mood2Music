@@ -182,20 +182,22 @@ def map_dimensions(valence: float, arousal: float, dominance: float) -> MusicPar
     if a < AROUSAL_CALM_MAX:
         groove = f"slow calm {mood} ambient instrumental, soft pads, gentle pulse"
         structure = (
-            "quiet ambient intro, gentle verse, chorus opens with warm strings, "
-            "short breakdown, soft outro"
+            "seamless flow, smooth gradual transitions between sections, "
+            "continuous evolving texture, no abrupt breaks, steady atmosphere "
+            "throughout, long gentle fade out"
         )
     elif a < AROUSAL_MID_MAX:
         groove = f"mid-tempo {mood} groove instrumental, warm keys, steady rhythm"
         structure = (
-            "soft keys intro, verse adds light drums and bass, chorus lifts with "
-            "fuller drums and a lead melody, short breakdown, final chorus, gentle outro"
+            "continuous flowing arrangement, seamless transitions between sections, "
+            "gradual build with evolving layers, no abrupt breaks, cohesive groove "
+            "throughout, smooth outro fade"
         )
     else:
         groove = f"energetic driving {mood} instrumental, punchy drums"
         structure = (
-            "punchy intro, driving verse, anthemic chorus with full drums, "
-            "breakdown bridge, final chorus, hard ending"
+            "continuous driving arrangement, seamless transitions between sections, "
+            "evolving layers, no abrupt cuts, cohesive energy throughout, smooth ending"
         )
 
     if d < DOMINANCE_SPARSE_MAX:
