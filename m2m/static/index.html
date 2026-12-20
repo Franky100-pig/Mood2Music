@@ -167,7 +167,6 @@
   </section>
 
   <section id="result" class="card" hidden>
-    <div class="heard"><span class="k">听到</span><span id="heardText"></span></div>
     <div class="emotion-row">
       <span class="emo-dot" id="emoDot"></span>
       <span class="emo-zh" id="emoZh"></span>
@@ -437,7 +436,6 @@ async function handleBlob(blob) {
 
 function showAnalysis(data) {
   $('result').hidden = false;
-  $('heardText').textContent = data.text || '（没听清内容）';
   $('latency').textContent = Math.round(data.latency_ms) + ' ms 识别 · ' + Number(data.audio_seconds).toFixed(1) + ' 秒语音'
     + (data.plan && data.plan.source === 'dimensions' ? ' · 连续 VAD' : '');
   $('genStatus').hidden = true;
