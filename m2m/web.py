@@ -9,7 +9,9 @@ background thread) -> /media/<file>. Everything stays on this machine.
 
 from __future__ import annotations
 
+import json
 import os
+import queue
 import subprocess
 import tempfile
 import threading
@@ -62,6 +64,169 @@ def _ace_python() -> Path | None:
         return None
     py = ace / ".venv" / "bin" / "python"
     return py if py.exists() and (ace / "cli.py").exists() else None
+
+
+# ---- Resident ACE-Step worker (model loaded once, reused across jobs) ----
+# MOOD2MUSIC_WORKER=0 switches back to the per-job CLI subprocess path.
+_worker_proc: subprocess.Popen | None = None
+_worker_lock = threading.Lock()
+_worker_ready = False
+
+
+def worker_enabled() -> bool:
+    return os.environ.get("MOOD2MUSIC_WORKER", "1") not in {"0", "false", "False"}
+
+
+def _stop_worker() -> None:
+    global _worker_proc, _worker_ready
+    with _worker_lock:
+        proc = _worker_proc
+        _worker_proc = None
+        _worker_ready = False
+    if proc and proc.poll() is None:
+        try:
+            proc.terminate()
+            proc.wait(timeout=5)
+        except Exception:  # noqa: BLE001
+            proc.kill()
+    while not _worker_queue.empty():
+        try:
+            _worker_queue.get_nowait()
+        except queue.Empty:
+            break
+
+
+_worker_queue: queue.Queue = queue.Queue()
+_worker_reader: threading.Thread | None = None
+
+
+def _worker_reader_loop(proc: subprocess.Popen) -> None:
+    """One dedicated reader drains stdout into a queue. No per-read threads."""
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        try:
+            _worker_queue.put(json.loads(line))
+        except json.JSONDecodeError:
+            _worker_queue.put({"type": "log", "text": line.rstrip()})
+    _worker_queue.put({"type": "_eof"})
+
+
+def _worker_line(timeout: float) -> dict | None:
+    """Pull one message from the worker queue with a deadline."""
+    try:
+        msg = _worker_queue.get(timeout=max(0.01, timeout))
+    except queue.Empty:
+        return None
+    if msg.get("type") == "_eof":
+        return None
+    return msg
+
+
+def _ensure_worker(timeout: float = 180.0) -> tuple[bool, str]:
+    """Start the worker if needed and wait for its ready line."""
+    global _worker_proc, _worker_ready, _worker_reader
+    if _worker_ready and _worker_proc and _worker_proc.poll() is None:
+        return True, "ready"
+    with _worker_lock:
+        if _worker_ready and _worker_proc and _worker_proc.poll() is None:
+            return True, "ready"
+        if _worker_proc and _worker_proc.poll() is None:
+            _worker_proc.terminate()
+            try:
+                _worker_proc.wait(timeout=5)
+            except Exception:  # noqa: BLE001
+                _worker_proc.kill()
+        ace = default_ace_dir()
+        py = _ace_python()
+        if ace is None or py is None:
+            return False, "ACE-Step environment not ready"
+        worker_py = Path(__file__).resolve().parent / "ace_worker.py"
+        proc = subprocess.Popen(
+            [str(py), str(worker_py), str(ace)],
+            cwd=str(ace),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,  # keep stdout a clean JSON-line channel
+            text=True,
+            bufsize=1,
+            env={**os.environ, "PYTHONUNBUFFERED": "1"},
+        )
+        _worker_proc = proc
+        _worker_ready = False
+        while not _worker_queue.empty():
+            try:
+                _worker_queue.get_nowait()
+            except queue.Empty:
+                break
+        _worker_reader = threading.Thread(target=_worker_reader_loop, args=(proc,), daemon=True)
+        _worker_reader.start()
+
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        msg = _worker_line(max(0.1, deadline - time.time()))
+        if msg is None:
+            if _worker_proc and _worker_proc.poll() is not None:
+                return False, "worker exited during startup"
+            continue
+        if msg.get("type") == "ready":
+            _worker_ready = True
+            return True, "ready"
+        if msg.get("type") == "error":
+            return False, str(msg.get("error") or "worker error")
+    return False, "worker startup timed out"
+
+
+def _generate_via_worker(
+    params: MusicParams, duration: int, seed: int, job: dict, timeout: float = 600.0
+) -> str | None:
+    """Run one generation through the resident worker. Return audio filename."""
+    ok, why = _ensure_worker()
+    if not ok:
+        raise RuntimeError(f"worker unavailable: {why}")
+    proc = _worker_proc
+    assert proc is not None and proc.stdin is not None
+    job_id = uuid.uuid4().hex[:12]
+    save_dir = SAVE_DIR
+    save_dir.mkdir(parents=True, exist_ok=True)
+    before = {p.name for p in save_dir.iterdir()}
+    request = {
+        "id": job_id,
+        "caption": params.caption,
+        "duration": max(10, min(600, int(duration))),
+        "bpm": params.bpm,
+        "keyscale": params.keyscale,
+        "seed": seed,
+        "save_dir": str(save_dir),
+    }
+    proc.stdin.write(json.dumps(request, ensure_ascii=False) + "\n")
+    proc.stdin.flush()
+
+    logs: list[str] = []
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        msg = _worker_line(max(0.1, deadline - time.time()))
+        if msg is None:
+            if proc.poll() is not None:
+                raise RuntimeError("worker exited during generation")
+            continue
+        mtype = msg.get("type")
+        if mtype == "log":
+            text = str(msg.get("text") or "")
+            if text:
+                logs.append(text)
+                job["log"] = logs[-8:]
+        elif mtype == "result":
+            if msg.get("ok"):
+                audio_path = str(msg.get("audio") or "")
+                if audio_path and Path(audio_path).exists():
+                    return Path(audio_path).name
+                after = {p.name for p in save_dir.iterdir()}
+                new = [n for n in after - before if Path(n).suffix.lower() in AUDIO_EXTS]
+                return sorted(new, key=lambda n: (save_dir / n).stat().st_mtime, reverse=True)[0] if new else None
+            raise RuntimeError(str(msg.get("error") or "generation failed"))
+        elif mtype == "error":
+            raise RuntimeError(str(msg.get("error") or "worker error"))
+    raise RuntimeError("worker generation timed out")
 
 
 def _get_recognizer() -> SenseVoiceRecognizer:
@@ -137,6 +302,8 @@ def status():
         "sensevoice_ready": _sense_model_ready(),
         "dimensional_ready": dimensional.is_available(),
         "generation_ready": _ace_python() is not None,
+        "worker_enabled": worker_enabled(),
+        "worker_ready": _worker_ready and _worker_proc is not None and _worker_proc.poll() is None,
         "ace_dir": str(ace) if ace else None,
         "emotions": [{"label": k, "valence": v["valence"], "arousal": v["arousal"],
                       "bpm": v["bpm"], "keyscale": v["keyscale"]}
@@ -234,38 +401,50 @@ def _run_job(job_id: str, body: GenerateBody) -> None:
         params = _resolve_params(
             body.emotion, body.caption, body.valence, body.arousal, body.dominance, body.source
         )
-        cfg_path = OUT_DIR / f"job_{job_id}.toml"
-        cfg_path.write_text(
-            build_ace_config(params, save_dir=SAVE_DIR, duration=max(10, min(600, body.duration)), seed=-1),
-            encoding="utf-8",
-        )
-        before = {p.name for p in SAVE_DIR.iterdir()} if SAVE_DIR.exists() else set()
-        proc = subprocess.Popen(
-            [str(py), str(ace / "cli.py"), "--config", str(cfg_path)],
-            cwd=str(ace), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, bufsize=1, env={**os.environ, "PYTHONUNBUFFERED": "1"},
-        )
-        lines: list[str] = []
-        assert proc.stdout is not None
-        for line in proc.stdout:
-            line = line.rstrip()
-            if line:
-                lines.append(line)
-                job["log"] = lines[-8:]
-        code = proc.wait()
-        after = {p.name for p in SAVE_DIR.iterdir()} if SAVE_DIR.exists() else set()
-        new = [n for n in after - before]
+        duration = max(10, min(600, body.duration))
         audio = None
-        for name in sorted(new, key=lambda n: (SAVE_DIR / n).stat().st_mtime, reverse=True):
-            if Path(name).suffix.lower() in AUDIO_EXTS:
-                audio = name
-                break
-        if code == 0 and audio:
+        if worker_enabled():
+            # Resident worker: model loaded once, reused. Falls back to CLI on failure.
+            try:
+                audio = _generate_via_worker(params, duration, -1, job)
+            except Exception as exc:  # noqa: BLE001
+                job["log"] = (job.get("log", []) + [f"worker failed ({exc}); falling back to CLI"])[-8:]
+                audio = None
+        if audio is None:
+            cfg_path = OUT_DIR / f"job_{job_id}.toml"
+            cfg_path.write_text(
+                build_ace_config(params, save_dir=SAVE_DIR, duration=duration, seed=-1),
+                encoding="utf-8",
+            )
+            before = {p.name for p in SAVE_DIR.iterdir()} if SAVE_DIR.exists() else set()
+            proc = subprocess.Popen(
+                [str(py), str(ace / "cli.py"), "--config", str(cfg_path)],
+                cwd=str(ace), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, bufsize=1, env={**os.environ, "PYTHONUNBUFFERED": "1"},
+            )
+            lines: list[str] = []
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                line = line.rstrip()
+                if line:
+                    lines.append(line)
+                    job["log"] = lines[-8:]
+            code = proc.wait()
+            after = {p.name for p in SAVE_DIR.iterdir()} if SAVE_DIR.exists() else set()
+            new = [n for n in after - before]
+            for name in sorted(new, key=lambda n: (SAVE_DIR / n).stat().st_mtime, reverse=True):
+                if Path(name).suffix.lower() in AUDIO_EXTS:
+                    audio = name
+                    break
+            if code != 0 and audio is None:
+                raise RuntimeError(f"ACE-Step exited {code}")
+
+        if audio:
             job["status"] = "done"
             job["result"] = {"audio_url": f"/media/{audio}", "file": audio}
         else:
             job["status"] = "error"
-            job["error"] = f"ACE-Step exited {code}" if code != 0 else "no audio produced (see log)"
+            job["error"] = "no audio produced (see log)"
     except Exception as exc:  # noqa: BLE001
         job["status"] = "error"
         job["error"] = str(exc)
@@ -309,8 +488,17 @@ def media(name: str):
 
 def main() -> None:
     import argparse
+    import atexit
 
     import uvicorn
+
+    atexit.register(_stop_worker)
+    atexit.register(_executor.shutdown)
+
+    # Warm the resident worker in the background so the ~90s model load overlaps
+    # with recording/analysis. Generation then reuses the loaded model.
+    if worker_enabled():
+        threading.Thread(target=_ensure_worker, daemon=True).start()
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8787)
