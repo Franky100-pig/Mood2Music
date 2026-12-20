@@ -177,17 +177,17 @@
   <header>
     <div class="brand"><span class="logo"></span>Mood2Music</div>
     <div class="chips">
-      <span class="chip clickable lang-btn" id="langBtn" title="Switch language / 切换语言">EN</span>
+      <span class="chip clickable lang-btn" id="langBtn" title="Switch language">EN</span>
       <span class="chip clickable" id="stAmb" title="点一下开关等待音乐（录制时自动停）">环境音 · 关</span>
-      <span class="chip" id="stSense">语音模型…</span>
-      <span class="chip" id="stGen">生成引擎…</span>
+      <span class="chip" id="stSense">…</span>
+      <span class="chip" id="stGen">…</span>
     </div>
   </header>
 
   <section class="hero">
     <h1 class="tagline" data-i18n-html="tagline">说一句话，生成一首<em>属于此刻</em>的背景音乐。</h1>
     <p class="sub" data-i18n="sub">全程本地运行 · 不上传 · 无需账号</p>
-    <button id="recBtn" class="rec" aria-label="录音" title="点一下开始 / 再点一下结束">
+    <button id="recBtn" class="rec" aria-label="Record" title="点一下开始 / 再点一下结束">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <rect x="9" y="3" width="6" height="11" rx="3"></rect>
         <path d="M5 11a7 7 0 0 0 14 0"></path>
@@ -328,7 +328,7 @@ function setText(id, key, ...args) {
 }
 function applyLang() {
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-  $('langBtn').textContent = lang === 'zh' ? 'EN' : '中文';
+  $('langBtn').textContent = lang === 'zh' ? 'EN' : 'ZH';
   document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll('[data-i18n-html]').forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml); });
   for (const [id, rec] of Object.entries(_texts)) {
@@ -338,6 +338,8 @@ function applyLang() {
   $('stAmb').title = lang === 'zh' ? '点一下开关等待音乐（录制时自动停）' : 'Tap to toggle ambience (stops while recording)';
   $('durSel').title = lang === 'zh' ? '生成时长' : 'Track length';
   $('recBtn').title = lang === 'zh' ? '点一下开始 / 再点一下结束' : 'Tap to start / tap again to stop';
+  $('langBtn').title = lang === 'zh' ? '切换到英文' : 'Switch to Chinese';
+  $('recBtn').setAttribute('aria-label', lang === 'zh' ? '录音' : 'Record');
   if (state && state.plan) applyPlan(state.plan);
   if (state && state.history.length) renderHistory();
   if (boxReady()) renderEmotionButtons(true);
@@ -587,7 +589,7 @@ function applyPlan(plan) {
   state.plan = plan;
   const e = EMO[plan.emotion] || EMO.NEUTRAL;
   $('emoDot').style.background = e.color;
-  $('emoZh').textContent = e.zh;
+  $('emoZh').textContent = lang === 'zh' ? e.zh : '';
   $('emoEn').textContent = e.en;
   $('vMark').style.left = (((plan.valence + 1) / 2) * 100).toFixed(1) + '%';
   $('aMark').style.left = (((plan.arousal + 1) / 2) * 100).toFixed(1) + '%';
@@ -740,8 +742,9 @@ function renderHistory() {
   $('historyWrap').hidden = state.history.length === 0;
 }
 
-applyLang();
+setText('hint', 'hintIdle');
 setText('stAmb', 'ambOn');
+applyLang();
 loadStatus();
 </script>
 </body>
