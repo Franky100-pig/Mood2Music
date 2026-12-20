@@ -31,6 +31,12 @@ voice.wav ──► SenseVoiceSmall (ONNX, CPU) ──► ASR text + 7-class lab
   state** (`m2m/valence.py`, RAVDESS speaker-independent pos/neg AUC 0.951 vs
   0.698 for the head) — sad now maps to A Minor / somber. Probe is in-domain
   (RAVDESS); details: [experiments/README.md](experiments/README.md).
+- **Both Mandarin and English speech work.** The VAD signal comes from
+  acoustic features (wav2vec2 hidden states), not the transcript, so language
+  does not affect it. Spot-check through `/api/analyze`: Mandarin TTS happy →
+  HAPPY V+0.98 / 112 BPM C Major; English RAVDESS happy → HAPPY V+0.73,
+  sad → SAD V−0.56, angry → ANGRY V−0.14 / 141 BPM. The UI has an EN/中文
+  toggle (persisted); English mode renders with zero Chinese text.
 - `map_dimensions(valence, arousal, dominance)` replaces the 7-way lookup:
   `bpm = clamp(round(95 + 84·arousal), 60, 160)`, keyscale from valence,
   caption from valence/arousal/dominance buckets. The 7-class label remains
