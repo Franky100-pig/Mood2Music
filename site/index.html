@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Mood2Music — voice emotion to music</title>
+<meta name="description" content="A local, privacy-first demo that turns the emotion in your voice into a generated music track. Static showcase — nothing is uploaded or stored.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2360a5fa'/%3E%3Cpath d='M8 19c1.5 3 4 4.5 7 4.5s5.5-1.5 7-4.5M11 12v3M15 10v6M19 12v3' stroke='%23fff' stroke-width='2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<style>
+  :root{--blue:#3b82f6;--blue-2:#60a5fa;--blue-deep:#1d4ed8;--ink:#0f172a;--muted:#64748b;
+    --line:rgba(148,163,184,.28);--glass:rgba(255,255,255,.62);--glass-strong:rgba(255,255,255,.78);
+    --glass-edge:rgba(255,255,255,.85);--shadow:0 10px 40px rgba(37,99,235,.09),0 2px 10px rgba(15,23,42,.04);
+    --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;--s8:64px}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;color:var(--ink);background:#fff;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  .ink{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#fff}
+  .wash{position:absolute;border-radius:50%;filter:blur(70px);will-change:transform,opacity}
+  .w1{width:64vw;height:64vw;left:-14vw;top:-20vw;opacity:.6;background:radial-gradient(circle at 42% 44%,rgba(96,165,250,.42),rgba(191,219,254,.18) 52%,rgba(255,255,255,0) 72%);animation:da 24s ease-in-out infinite alternate}
+  .w2{width:52vw;height:52vw;right:-16vw;top:16vh;opacity:.5;background:radial-gradient(circle at 55% 48%,rgba(59,130,246,.3),rgba(147,197,253,.16) 50%,rgba(255,255,255,0) 72%);animation:db 30s ease-in-out infinite alternate}
+  .w3{width:50vw;height:50vw;left:24vw;bottom:-22vw;opacity:.42;background:radial-gradient(circle at 50% 50%,rgba(125,211,252,.34),rgba(224,242,254,.16) 52%,rgba(255,255,255,0) 74%);animation:dc 36s ease-in-out infinite alternate}
+  @keyframes da{0%{transform:translate(0,0) scale(1)}100%{transform:translate(9vw,7vh) scale(1.16)}}
+  @keyframes db{0%{transform:translate(0,0) scale(1.08)}100%{transform:translate(-11vw,9vh) scale(.94)}}
+  @keyframes dc{0%{transform:translate(0,0) scale(.95)}100%{transform:translate(8vw,-10vh) scale(1.2)}}
+  @media(prefers-reduced-motion:reduce){.wash{animation:none}}
+  .wrap{max-width:900px;margin:0 auto;padding:var(--s6) var(--s5) var(--s8)}
+  header{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin-bottom:var(--s7)}
+  .brand{display:flex;align-items:center;gap:var(--s3);font-weight:600;font-size:18px;letter-spacing:-.01em}
+  .logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--blue-2),var(--blue-deep));box-shadow:0 4px 12px rgba(59,130,246,.28)}
+  .chip{font-size:12px;padding:var(--s1) var(--s3);border-radius:999px;border:1px solid var(--glass-edge);color:var(--muted);background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+  .chip.clickable{cursor:pointer;user-select:none}.chip.clickable:hover{border-color:var(--blue)}
+  .hero{text-align:center;padding:var(--s5) 0 var(--s6)}
+  h1{font-size:clamp(28px,5vw,44px);font-weight:600;letter-spacing:-.025em;margin:0 0 var(--s3)}
+  h1 em{font-style:normal;background:linear-gradient(90deg,var(--blue-deep),var(--blue-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{color:var(--muted);font-size:16px;line-height:1.7;max-width:620px;margin:0 auto var(--s4)}
+  .privacy{display:inline-flex;align-items:center;gap:var(--s2);font-size:13px;color:var(--blue-deep);background:rgba(239,246,255,.8);border:1px solid var(--blue);border-radius:999px;padding:var(--s2) var(--s4);margin-top:var(--s3)}
+  .card{border:1px solid var(--glass-edge);border-radius:20px;padding:var(--s5);background:var(--glass);backdrop-filter:blur(26px) saturate(1.4);-webkit-backdrop-filter:blur(26px) saturate(1.4);box-shadow:var(--shadow);margin-bottom:var(--s5)}
+  h2{font-size:20px;font-weight:600;margin:0 0 var(--s4)}
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s3)}
+  .step{border-radius:12px;border:1px solid var(--line);background:var(--glass-strong);padding:var(--s4)}
+  .step .n{font-size:12px;color:var(--blue-deep);font-weight:600;letter-spacing:.06em}
+  .step .t{font-weight:600;margin:var(--s2) 0 4px;font-size:14px}
+  .step .d{font-size:12px;color:var(--muted);line-height:1.55}
+  .tracks{display:grid;grid-template-columns:repeat(2,1fr);gap:var(--s3)}
+  .track{border-radius:12px;border:1px solid var(--line);background:var(--glass-strong);padding:var(--s4)}
+  .track .top{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s3)}
+  .dot{width:10px;height:10px;border-radius:50%}
+  .track .name{font-weight:600;font-size:14px}
+  .track .meta{margin-left:auto;font-size:12px;color:var(--muted)}
+  .track .cap{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--muted);line-height:1.55;margin:0 0 var(--s3);min-height:36px}
+  .track audio{width:100%;height:36px}
+  .note{font-size:13px;color:var(--muted);line-height:1.75}
+  .note b{color:var(--ink);font-weight:600}
+  .bar{height:1px;background:var(--line);margin:var(--s6) 0}
+  footer{text-align:center;color:var(--muted);font-size:12px;line-height:1.8}
+  a{color:var(--blue-deep)}
+  @media(max-width:640px){.steps{grid-template-columns:repeat(2,1fr)}.tracks{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="ink" aria-hidden="true"><div class="wash w1"></div><div class="wash w2"></div><div class="wash w3"></div></div>
+<div class="wrap">
+  <header>
+    <div class="brand"><span class="logo"></span>Mood2Music</div>
+    <div><span class="chip clickable" id="langBtn" title="Switch language">中文</span></div>
+  </header>
+
+  <section class="hero">
+    <h1 data-i18n-html="hero">Speak a feeling. Get a <em>soundtrack</em>.</h1>
+    <p class="lede" data-i18n="lede"></p>
+    <div class="privacy" data-i18n="privacy"></div>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="howTitle"></h2>
+    <div class="steps" id="steps"></div>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="samplesTitle"></h2>
+    <div class="tracks" id="tracks"></div>
+    <p class="note" data-i18n="samplesNote" style="margin-top:16px"></p>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="whyTitle"></h2>
+    <p class="note" data-i18n-html="why"></p>
+  </section>
+
+  <div class="bar"></div>
+  <footer>
+    <div data-i18n="footer"></div>
+    <div style="margin-top:8px">ACE-Step 1.5 · audeering wav2vec2 · sherpa-onnx — MIT / CC BY-NC-SA</div>
+  </footer>
+</div>
+
+<script>
+/* Static showcase. No fetch, no analytics, no storage of user data. */
+const I18N={
+  en:{
+    hero:'Speak a feeling. Get a <em>soundtrack</em>.',
+    lede:'Mood2Music reads the emotion in your voice — not just the words — and turns it into an instrumental track. It runs on your own machine, end to end.',
+    privacy:'This page is static: no recording, no upload, no data stored.',
+    howTitle:'How it works',
+    steps:[
+      ['01','Record or upload','A short voice clip, in Mandarin or English.'],
+      ['02','Read the voice','Continuous valence / arousal from acoustic features — tone, not text.'],
+      ['03','Map to music','Valence and arousal pick BPM, key and a structure caption.'],
+      ['04','Generate','ACE-Step 1.5 renders an instrumental track, locally.'],
+    ],
+    samplesTitle:'Generated samples',
+    samplesNote:'Real 20-second excerpts from tracks generated by the app. Press play — everything you hear is served as a plain audio file from this static page.',
+    whyTitle:'Why it is privacy-first',
+    why:'The interactive version runs entirely on your computer: the voice model, the emotion model and the music generator are all local. Nothing is uploaded and no account is required. <b>This showcase page is even simpler</b> — it is pure HTML with a few audio files, so it cannot collect anything even if it wanted to.',
+    footer:'Mood2Music · local demo · voice emotion → music generation · <a href="https://github.com/Franky100-pig/Mood2Music" target="_blank" rel="noopener">source on GitHub</a>',
+    trackName:{happy:'Happy',sad:'Sad',calm:'Calm',bright:'Bright'},
+  },
+  zh:{
+    hero:'说出此刻的心情，生成一首<em>属于此刻</em>的音乐。',
+    lede:'Mood2Music 读的是你声音里的情绪，不只是你说的话，然后把它变成一首纯音乐。整个流程都在你自己的设备上完成。',
+    privacy:'这是一个静态页面：不录音、不上传、不存储任何数据。',
+    howTitle:'它是怎么工作的',
+    steps:[
+      ['01','录音或上传','一小段中文或英文语音。'],
+      ['02','读懂声音','从声学特征读出连续效价 / 唤醒度——看语气，不看文字。'],
+      ['03','映射成音乐','效价和唤醒度决定 BPM、调性和结构描述。'],
+      ['04','生成曲目','ACE-Step 1.5 在本地渲染出纯音乐。'],
+    ],
+    samplesTitle:'生成样例',
+    samplesNote:'以下是 app 真实生成的曲目节选，每段 20 秒。点开即播——你听到的所有声音都只是这个静态页面上的普通音频文件。',
+    whyTitle:'为什么隐私优先',
+    why:'可交互版本完全在你电脑上运行：语音模型、情绪模型和音乐生成器都在本地，不上传、不需要账号。<b>而这个展示页更简单</b>——它只有 HTML 和几个音频文件，想收集数据也做不到。',
+    footer:'Mood2Music · 本地 demo · 语音情绪 → 音乐生成 · <a href="https://github.com/Franky100-pig/Mood2Music" target="_blank" rel="noopener">GitHub 源码</a>',
+    trackName:{happy:'开心',sad:'难过',calm:'平静',bright:'明亮'},
+  },
+};
+let lang='en';
+const TRACKS=[
+  {key:'happy',color:'#f59e0b',meta:'112 BPM · C Major',cap:'warm gentle ambient piano, seamless flow, no abrupt breaks'},
+  {key:'sad',color:'#3b82f6',meta:'80 BPM · A Minor',cap:'slow calm somber ambient, long gentle fade out'},
+  {key:'calm',color:'#64748b',meta:'67 BPM · C Major',cap:'seamless flow, steady atmosphere throughout'},
+  {key:'bright',color:'#60a5fa',meta:'98 BPM · C Major',cap:'continuous evolving texture, smooth gradual transitions'},
+];
+function render(){
+  const d=I18N[lang];
+  document.documentElement.lang=lang==='en'?'en':'zh-CN';
+  $('langBtn').textContent=lang==='en'?'中文':'EN';
+  document.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=d[el.dataset.i18n]||''});
+  document.querySelectorAll('[data-i18n-html]').forEach(el=>{el.innerHTML=d[el.dataset.i18nHtml]||''});
+  const steps=$('steps'); steps.innerHTML='';
+  for(const [n,t,desc] of d.steps){
+    const el=document.createElement('div'); el.className='step';
+    el.innerHTML=`<div class="n">${n}</div><div class="t">${t}</div><div class="d">${desc}</div>`;
+    steps.appendChild(el);
+  }
+  const box=$('tracks'); box.innerHTML='';
+  for(const tr of TRACKS){
+    const el=document.createElement('div'); el.className='track';
+    el.innerHTML=`<div class="top"><span class="dot" style="background:${tr.color}"></span>`+
+      `<span class="name">${d.trackName[tr.key]}</span><span class="meta">${tr.meta}</span></div>`+
+      `<p class="cap">${tr.cap}</p><audio controls preload="none" src="audio/${tr.key}.flac"></audio>`;
+    box.appendChild(el);
+  }
+  document.querySelector('[data-i18n-html="why"]').innerHTML=d.why;
+  document.querySelector('[data-i18n="footer"]').innerHTML=d.footer;
+}
+const $=id=>document.getElementById(id);
+$('langBtn').addEventListener('click',()=>{lang=lang==='en'?'zh':'en';render()});
+render();
+</script>
+</body>
+</html>
