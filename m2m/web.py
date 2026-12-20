@@ -31,10 +31,14 @@ from .mapping import EMOTION_TO_MUSIC, MusicParams, map_dimensions, map_emotion
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC_INDEX = Path(__file__).resolve().parent / "static" / "index.html"
+WAIT_MUSIC_DIR = ROOT / "assets" / "wait-music"
 OUT_DIR = ROOT / "out"
 SAVE_DIR = OUT_DIR / "ace"
 MAX_UPLOAD = 50 * 1024 * 1024
 AUDIO_EXTS = {".mp3", ".flac", ".wav", ".opus", ".aac", ".ogg", ".m4a"}
+
+# Bundled CC0 waiting music. Keep the filename fixed so the UI can reference it.
+WAIT_MUSIC_FILE = "neutral-synthwave-55s.wav"
 
 app = FastAPI(title="Mood2Music", docs_url="/api/docs", redoc_url=None)
 
@@ -115,6 +119,15 @@ def _resolve_params(
 @app.get("/")
 def index():
     return FileResponse(STATIC_INDEX)
+
+
+@app.get("/wait-music")
+def wait_music():
+    """CC0 ambient loop played while a generation job is in flight."""
+    f = WAIT_MUSIC_DIR / WAIT_MUSIC_FILE
+    if not f.exists():
+        raise HTTPException(404, "waiting music missing")
+    return FileResponse(f, media_type="audio/wav")
 
 
 @app.get("/api/status")
