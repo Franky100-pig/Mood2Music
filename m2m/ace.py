@@ -44,7 +44,7 @@ def _toml_escape(value: str) -> str:
 def build_ace_config(
     params: MusicParams,
     save_dir: str | Path,
-    duration: int = 60,
+    duration: int = 120,
     seed: int = -1,
     thinking: bool = False,
 ) -> str:

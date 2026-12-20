@@ -162,10 +162,10 @@ async def analyze(audio: UploadFile = File(...)):
 
     if dims is not None:
         v, a, d = dims.signed()
-        plan = _plan_dims(v, a, d, 60, -1)
+        plan = _plan_dims(v, a, d, 120, -1)
         dimensions_payload = {"valence": dims.valence, "arousal": dims.arousal, "dominance": dims.dominance, "valence_probe": dims.valence_probe}
     else:
-        plan = _plan(rec.label, None, 60, -1)
+        plan = _plan(rec.label, None, 120, -1)
         dimensions_payload = None
 
     return {
@@ -183,7 +183,7 @@ async def analyze(audio: UploadFile = File(...)):
 class PlanBody(BaseModel):
     emotion: str | None = None
     caption: str | None = None
-    duration: int = 60
+    duration: int = 120
     valence: float | None = None
     arousal: float | None = None
     dominance: float | None = None
@@ -200,7 +200,7 @@ def plan(body: PlanBody):
 class GenerateBody(BaseModel):
     emotion: str | None = None
     caption: str | None = None
-    duration: int = 60
+    duration: int = 120
     valence: float | None = None
     arousal: float | None = None
     dominance: float | None = None

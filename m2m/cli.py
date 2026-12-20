@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--label", help="skip recognition and use this emotion label (dry-run testing)")
     ap.add_argument("--generate", action="store_true", help="actually run ACE-Step generation")
     ap.add_argument("--out-dir", default=str(ROOT / "out"), help="where configs and audio go")
-    ap.add_argument("--duration", type=int, default=60, help="generated audio length in seconds")
+    ap.add_argument("--duration", type=int, default=120, help="generated audio length in seconds")
     ap.add_argument("--seed", type=int, default=-1, help="-1 = random seed")
     ap.add_argument("--thinking", action="store_true", help="let LM rewrite/think the caption (slower)")
     ap.add_argument("--model-dir", help="SenseVoice model dir (defaults to models/...)")
