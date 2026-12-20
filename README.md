@@ -1,5 +1,7 @@
 # Mood2Music
 
+**Live demo (zero-backend showcase):** <https://franky100-pig.github.io/Mood2Music/>
+
 **Speech emotion → local instrumental music generation.**
 
 Say something; Mood2Music reads the emotion in your voice and generates an
