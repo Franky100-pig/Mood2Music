@@ -35,9 +35,28 @@
     --rec-size: 112px; --control-h: 50px;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--white); color: var(--ink);
+  html, body { margin: 0; min-height: 100%; color: var(--ink);
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
     -webkit-font-smoothing: antialiased; }
+  body { background: var(--white); }
+
+  /* living ink: pale-blue washes drifting on white, no brush strokes */
+  .ink-field { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--white); }
+  .wash { position: absolute; border-radius: 50%; filter: blur(64px); will-change: transform, opacity; }
+  .wash.w1 { width: 62vw; height: 62vw; left: -14vw; top: -18vw; opacity: .72;
+    background: radial-gradient(circle at 42% 44%, rgba(96, 165, 250, .42), rgba(191, 219, 254, .18) 52%, rgba(255,255,255,0) 72%);
+    animation: drift-a 22s ease-in-out infinite alternate; }
+  .wash.w2 { width: 54vw; height: 54vw; right: -16vw; top: 12vh; opacity: .6;
+    background: radial-gradient(circle at 55% 48%, rgba(59, 130, 246, .30), rgba(147, 197, 253, .16) 50%, rgba(255,255,255,0) 72%);
+    animation: drift-b 28s ease-in-out infinite alternate; }
+  .wash.w3 { width: 50vw; height: 50vw; left: 22vw; bottom: -20vw; opacity: .5;
+    background: radial-gradient(circle at 50% 50%, rgba(125, 211, 252, .34), rgba(224, 242, 254, .16) 52%, rgba(255,255,255,0) 74%);
+    animation: drift-c 34s ease-in-out infinite alternate; }
+  @keyframes drift-a { 0% { transform: translate(0,0) scale(1); } 100% { transform: translate(9vw, 7vh) scale(1.16); } }
+  @keyframes drift-b { 0% { transform: translate(0,0) scale(1.08); } 100% { transform: translate(-11vw, 9vh) scale(.94); } }
+  @keyframes drift-c { 0% { transform: translate(0,0) scale(.95); } 100% { transform: translate(8vw, -10vh) scale(1.2); } }
+  @media (prefers-reduced-motion: reduce) { .wash { animation: none; } }
+
   .wrap { max-width: 720px; margin: 0 auto; padding: var(--s-6) var(--s-5) var(--s-8); }
   header { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-6); }
   .brand { display: flex; align-items: center; gap: var(--s-3); font-weight: 600; font-size: var(--t-xl); letter-spacing: -0.01em; }
@@ -150,6 +169,9 @@
 </style>
 </head>
 <body>
+<div class="ink-field" aria-hidden="true">
+  <div class="wash w1"></div><div class="wash w2"></div><div class="wash w3"></div>
+</div>
 <main class="wrap">
   <header>
     <div class="brand"><span class="logo"></span>Mood2Music</div>
