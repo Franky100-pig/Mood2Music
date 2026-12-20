@@ -26,9 +26,11 @@ voice.wav ──► SenseVoiceSmall (ONNX, CPU) ──► ASR text + 7-class lab
   3.6 s utterance (RTF ≈ 0.02).
 - `audeering/wav2vec2-large-robust-12-ft-emotion-msp-dim` (optional, 631 MB,
   torch + transformers) gives continuous valence / arousal / dominance.
-  On RAVDESS, arousal is reliable (calm 0.35 → angry 0.76); valence is weak
-  ("valence gap", 0.23–0.36) and is only used as a gentle hint.
-  Details and the bake-off numbers: [experiments/README.md](experiments/README.md).
+  On RAVDESS, arousal is reliable (calm 0.35 → angry 0.76). The head's valence
+  is weak (0.23–0.36), so valence is replaced by a ridge **probe on the hidden
+  state** (`m2m/valence.py`, RAVDESS speaker-independent pos/neg AUC 0.951 vs
+  0.698 for the head) — sad now maps to A Minor / somber. Probe is in-domain
+  (RAVDESS); details: [experiments/README.md](experiments/README.md).
 - `map_dimensions(valence, arousal, dominance)` replaces the 7-way lookup:
   `bpm = clamp(round(95 + 84·arousal), 60, 160)`, keyscale from valence,
   caption from valence/arousal/dominance buckets. The 7-class label remains
@@ -146,6 +148,7 @@ if you move the repo). Files: `desktop/main.js` (Electron main), `desktop/build.
 ```
 m2m/emotion.py     SenseVoice recognizer (sherpa-onnx, ONNX int8)
 m2m/dimensional.py audeering wav2vec2 continuous V/A/D (optional; torch+transformers)
+m2m/valence.py     linear valence probe on the hidden state (+ valence_probe.npz)
 m2m/audio.py       shared WAV reading / 16 kHz resampling
 m2m/mapping.py     map_emotion (label) + map_dimensions (continuous VAD)
 m2m/ace.py         config.toml builder + ACE-Step CLI bridge

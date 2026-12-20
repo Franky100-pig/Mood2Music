@@ -67,3 +67,35 @@ with the ACE-Step 1.5 venv). Data: full RAVDESS speech subset, 1440 clips,
 # then:
 ../ACE-Step-1.5/.venv/bin/python experiments/phase1_ser_audeering.py
 ```
+
+## Valence probe — closing the valence gap (2026-12-20)
+
+The audeering **head**'s valence is the weak axis (RAVDESS per-class means
+0.23–0.36). Two candidates were tested on the same RAVDESS speaker-independent
+protocol (pos = happy/calm/surprised vs neg = angry/sad/fearful/disgusted):
+
+| signal | AUC (pos vs neg) | sign acc |
+|---|---:|---:|
+| audeering head valence (raw V) | 0.698 | — (all values < 0.5) |
+| `superb/wav2vec2-base-superb-er` zero-shot (IEMOCAP 4-class → P(hap)−P(ang)−P(sad)) | 0.600 | 56.1% |
+| **audeering hidden-state ridge probe** (1024-d mean-pool, λ=100, trained +1/0/−1 on RAVDESS, leave-one-actor-out) | **0.951** | **87.5%** |
+
+`superb-er` was rejected (worse than the head; HAPPY mean −0.39 < SAD +0.01).
+The hidden-state probe works: RAVDESS LOSO per-emotion mean probe score:
+HAPPY +0.64 · CALM +0.69 · SURPRISED +0.77 · NEUTRAL +0.26 · SAD −0.43 ·
+FEARFUL −0.57 · ANGRY −0.65 · DISGUSTED −0.68.
+
+Shipped: `m2m/valence.py` + `m2m/valence_probe.npz` (13 KB) — `predict_dimensions`
+now returns `valence_probe = tanh(score)` and `Dimensions.signed()` uses it for
+valence (arousal / dominance still from the head). `VALENCE_MAJOR_MIN = 0.0`
+(probe sign), display centroids re-estimated; `nearest_label` distance scaled
+by (0.5, 0.3, 0.3) so the saturating valence does not dominate the display label.
+
+Smoke after switching (`samples/`): `04_sad.wav` → SAD · 80 BPM · **A Minor**
+· "slow calm somber ambient…" (was NEUTRAL · C Major · bright);
+`05_angry.wav` → ANGRY · 141 BPM · A Minor;
+`00_tts_happy.wav` → HAPPY · 112 BPM · C Major; `03_happy.wav` → HAPPY · 98 BPM · C Major.
+
+Caveat: the probe is **in-domain** (trained on RAVDESS labels, validated on
+unseen speakers only). It has not been validated on Chinese spontaneous speech;
+a Chinese eval set is the next check. 16 unit tests pass.

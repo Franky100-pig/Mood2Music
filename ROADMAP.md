@@ -43,6 +43,12 @@ valence/arousal(/dominance) signal that is actually worth driving music with.
       36.3%; 7-class acc 38.2% / UAR 36.4% (vs SenseVoice 20.3%).
       No EMO_UNKNOWN. Weights CC BY-NC-SA 4.0 — research/personal only.
       Needs torch + transformers. Details: `experiments/README.md`.
+- [x] **valence gap fix** (2026-12-20): `superb-er` zero-shot worse (AUC 0.600
+      vs head 0.698). Ridge probe on the audeering hidden state (λ=100,
+      RAVDESS +1/0/−1 targets, leave-one-actor-out): **AUC 0.951, sign acc
+      87.5%**. Shipped `m2m/valence.py` + `valence_probe.npz`; probe valence in
+      `signed()`, `VALENCE_MAJOR_MIN = 0` → sad now A Minor / somber. In-domain
+      (RAVDESS) caveat; Chinese spontaneous speech not yet validated.
 - [ ] **emotion2vec** (ACL 2024, 1.2k★) frozen features + linear probe
       (optionally frame-level, 50 Hz) — candidate for better categorical /
       continuous VAD, and to fix the valence gap.
