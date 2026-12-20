@@ -1,5 +1,8 @@
 # Phase 1.1 — SER model bake-off
 
+**Next step:** `phase1_chinese_validation_plan.md` — validate the shipped
+valence probe on Mandarin audio before trusting it in the app or portfolio.
+
 Goal: find a speech-emotion signal that actually works on labelled audio,
 before touching the mapping. Baseline (Phase 0):
 
