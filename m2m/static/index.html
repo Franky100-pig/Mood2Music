@@ -72,6 +72,7 @@
   .chip.clickable { cursor: pointer; user-select: none; }
   .chip.clickable:hover { border-color: var(--blue); }
   .chip.playing { color: #15803d; border-color: rgba(187, 247, 208, .8); background: rgba(240, 253, 244, .72); }
+  .lang-btn { font-variant-numeric: tabular-nums; letter-spacing: .04em; }
 
   .hero { text-align: center; padding: var(--s-5) 0 var(--s-2); }
   .tagline { font-size: var(--t-3xl); font-weight: 600; letter-spacing: -0.02em; margin: 0 0 var(--s-2); }
@@ -162,7 +163,7 @@
 
   h2 { font-size: var(--t-lg); font-weight: 600; margin: var(--s-6) 0 var(--s-3); }
   .hitem { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) 0; border-bottom: 1px solid var(--line); font-size: var(--t-sm); }
-  .hitem .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .hitem .dot { width: 8px; height: 8px; flex: none; border-radius: 50%; }
   .hitem .when { color: var(--muted); font-size: var(--t-xs); margin-left: auto; }
   .hitem audio { height: 32px; flex: 1; min-width: 160px; }
   footer { margin-top: var(--s-7); text-align: center; color: var(--muted); font-size: var(--t-xs); }
@@ -176,6 +177,7 @@
   <header>
     <div class="brand"><span class="logo"></span>Mood2Music</div>
     <div class="chips">
+      <span class="chip clickable lang-btn" id="langBtn" title="Switch language / 切换语言">EN</span>
       <span class="chip clickable" id="stAmb" title="点一下开关等待音乐（录制时自动停）">环境音 · 关</span>
       <span class="chip" id="stSense">语音模型…</span>
       <span class="chip" id="stGen">生成引擎…</span>
@@ -183,8 +185,8 @@
   </header>
 
   <section class="hero">
-    <h1 class="tagline">说一句话，生成一首<em>属于此刻</em>的背景音乐。</h1>
-    <p class="sub">全程本地运行 · 不上传 · 无需账号</p>
+    <h1 class="tagline" data-i18n-html="tagline">说一句话，生成一首<em>属于此刻</em>的背景音乐。</h1>
+    <p class="sub" data-i18n="sub">全程本地运行 · 不上传 · 无需账号</p>
     <button id="recBtn" class="rec" aria-label="录音" title="点一下开始 / 再点一下结束">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <rect x="9" y="3" width="6" height="11" rx="3"></rect>
@@ -194,7 +196,7 @@
       <span class="stop-icon"></span>
     </button>
     <p class="hint" id="hint">点一下开始说话，再点一下结束 · 等待生成时播放 CC0 环境音，生成好由你点按钮切换</p>
-    <label class="upload">或上传音频文件
+    <label class="upload"><span data-i18n="upload">或上传音频文件</span>
       <input type="file" id="fileInput" accept="audio/*">
     </label>
   </section>
@@ -207,8 +209,8 @@
       <span class="latency" id="latency"></span>
     </div>
     <div class="meters">
-      <div class="meter"><span>消极</span><div class="track"><span class="mid"></span><span class="marker" id="vMark"></span></div><span>积极</span></div>
-      <div class="meter"><span>平静</span><div class="track"><span class="mid"></span><span class="marker" id="aMark"></span></div><span>激昂</span></div>
+      <div class="meter"><span data-i18n="neg">消极</span><div class="track"><span class="mid"></span><span class="marker" id="vMark"></span></div><span data-i18n="pos">积极</span></div>
+      <div class="meter"><span data-i18n="calm">平静</span><div class="track"><span class="mid"></span><span class="marker" id="aMark"></span></div><span data-i18n="highenergy">激昂</span></div>
     </div>
     <div class="pills">
       <span class="pill" id="bpmPill"></span>
@@ -217,44 +219,144 @@
     <p class="caption" id="caption"></p>
     <div class="emotions" id="emotions"></div>
     <div class="gen-row">
-      <button id="genBtn" class="gen">生成音乐 →</button>
+      <button id="genBtn" class="gen" data-i18n="generate">生成音乐 →</button>
       <select id="durSel" title="生成时长">
-        <option value="60">60 秒</option>
-        <option value="120" selected>120 秒</option>
-        <option value="180">180 秒</option>
+        <option value="60" data-i18n="sec60">60 秒</option>
+        <option value="120" selected data-i18n="sec120">120 秒</option>
+        <option value="180" data-i18n="sec180">180 秒</option>
       </select>
     </div>
     <div id="genStatus" class="gen-status" hidden>
       <div class="bar"><div id="barFill" class="fill"></div></div>
       <p id="genLine" class="gen-line"></p>
       <pre id="logTail" class="log"></pre>
-      <button id="handoffBtn" class="handoff" hidden>♪ 生成好了 · 点我淡出环境音，切换到你的音乐</button>
+      <button id="handoffBtn" class="handoff" hidden data-i18n="handoff">♪ 生成好了 · 点我淡出环境音，切换到你的音乐</button>
     </div>
     <div id="playerWrap" hidden>
       <audio id="player" controls loop></audio>
-      <a id="downloadLink" class="dl" download>下载音频</a>
+      <a id="downloadLink" class="dl" download data-i18n="download">下载音频</a>
     </div>
   </section>
 
   <section id="historyWrap" hidden>
-    <h2>这一段生成过</h2>
+    <h2 data-i18n="historyTitle">这一段生成过</h2>
     <div id="history"></div>
   </section>
 
   <audio id="amb" loop preload="none"></audio>
-  <footer>Mood2Music · 本地 demo · 语音情绪 → 音乐生成</footer>
+  <footer data-i18n="footer">Mood2Music · 本地 demo · 语音情绪 → 音乐生成</footer>
 </main>
 
 <script>
 const $ = (id) => document.getElementById(id);
+
+/* ---------- i18n ---------- */
+const I18N = {
+  zh: {
+    tagline: '说一句话，生成一首<em>属于此刻</em>的背景音乐。',
+    sub: '全程本地运行 · 不上传 · 无需账号',
+    upload: '或上传音频文件', neg: '消极', pos: '积极', calm: '平静', highenergy: '激昂',
+    generate: '生成音乐 →', sec60: '60 秒', sec120: '120 秒', sec180: '180 秒',
+    handoff: '♪ 生成好了 · 点我淡出环境音，切换到你的音乐', download: '下载音频',
+    historyTitle: '这一段生成过', footer: 'Mood2Music · 本地 demo · 语音情绪 → 音乐生成',
+    ambOn: '环境音 · 关', ambPlaying: '环境音 · 播放中', ambClick: '环境音 · 点我开启',
+    ambRec: '环境音 · 录制中已停', ambPaused: '环境音 · 已暂停',
+    ambFail: '环境音 · 播放失败', ambFaded: '环境音 · 已淡出',
+    senseReady: '语音模型 · 就绪', senseMissing: '语音模型 · 缺失',
+    genReady: '生成引擎 · 就绪', genMissing: '生成引擎 · 未就绪', svcOffline: '服务未连接',
+    senseMissingHint: '语音模型缺失：先运行 scripts/download_model.sh',
+    hintIdle: '点一下开始说话，再点一下结束 · 等待生成时播放 CC0 环境音，生成好由你点按钮切换',
+    listening: '正在听… 再点一下结束',
+    listeningSec: (s) => '正在听… ' + s.toFixed(1) + ' 秒（再点一下结束）',
+    micFail: (e) => '无法使用麦克风：' + e, recognizing: '识别中…',
+    converting: '转换音频…', detecting: '识别情绪中…',
+    detectFail: (e) => '识别失败：' + e, detectDone: '识别完成，可以生成音乐了',
+    switchFail: (e) => '切换失败：' + e,
+    latency: (o) => Math.round(o.ms) + ' ms 识别 · ' + Number(o.sec).toFixed(1) + ' 秒语音' + (o.cont ? ' · 连续 VAD' : ''),
+    genNotReady: '生成引擎未就绪：在 ../ACE-Step-1.5 跑 uv sync（首次生成会自动下模型），完成后刷新本页。',
+    submitting: '提交生成任务…', submitFail: (e) => '提交失败：' + e,
+    generating: (s) => '生成中… ' + s + ' 秒（首次会下载模型，慢一点）',
+    done: (o) => '完成 · 用时 ' + o.sec + ' 秒' + (o.ambient ? ' · 环境音还在循环，点下方按钮切换' : ''),
+    genFail: (e) => '生成失败：' + e, genUnknown: '未知错误',
+    crossfade: (s) => '环境音淡出 · 生成曲淡入（' + s + ' 秒交叉淡化）',
+    historyItem: (o) => o.name + ' · ' + o.bpm + ' BPM',
+  },
+  en: {
+    tagline: 'Say a sentence, get a soundtrack for <em>this moment</em>.',
+    sub: 'Runs entirely on your machine · no upload · no account',
+    upload: 'or upload an audio file', neg: 'negative', pos: 'positive', calm: 'calm', highenergy: 'energetic',
+    generate: 'Generate music →', sec60: '60 s', sec120: '120 s', sec180: '180 s',
+    handoff: '♪ Ready · tap to fade out the ambience and play your track', download: 'Download audio',
+    historyTitle: 'Generated in this session', footer: 'Mood2Music · local demo · voice emotion → music generation',
+    ambOn: 'Ambience · off', ambPlaying: 'Ambience · playing', ambClick: 'Ambience · tap to start',
+    ambRec: 'Ambience · stopped for recording', ambPaused: 'Ambience · paused',
+    ambFail: 'Ambience · playback failed', ambFaded: 'Ambience · faded out',
+    senseReady: 'Voice model · ready', senseMissing: 'Voice model · missing',
+    genReady: 'Generator · ready', genMissing: 'Generator · not ready', svcOffline: 'Server offline',
+    senseMissingHint: 'Voice model missing: run scripts/download_model.sh first',
+    hintIdle: 'Tap once to speak, again to stop · CC0 ambience plays while generating, then tap to switch',
+    listening: 'Listening… tap again to stop',
+    listeningSec: (s) => 'Listening… ' + s.toFixed(1) + ' s (tap again to stop)',
+    micFail: (e) => 'Microphone unavailable: ' + e, recognizing: 'Recognizing…',
+    converting: 'Converting audio…', detecting: 'Reading emotion…',
+    detectFail: (e) => 'Recognition failed: ' + e, detectDone: 'Ready to generate music',
+    switchFail: (e) => 'Switch failed: ' + e,
+    latency: (o) => Math.round(o.ms) + ' ms · ' + Number(o.sec).toFixed(1) + ' s speech' + (o.cont ? ' · continuous VAD' : ''),
+    genNotReady: 'Generator not ready: run uv sync in ../ACE-Step-1.5 (models download on first run), then refresh.',
+    submitting: 'Submitting generation…', submitFail: (e) => 'Submit failed: ' + e,
+    generating: (s) => 'Generating… ' + s + ' s (first run downloads models, takes longer)',
+    done: (o) => 'Done · ' + o.sec + ' s' + (o.ambient ? ' · ambience still looping, tap below to switch' : ''),
+    genFail: (e) => 'Generation failed: ' + e, genUnknown: 'unknown error',
+    crossfade: (s) => 'Ambience fading out · track fading in (' + s + ' s crossfade)',
+    historyItem: (o) => o.name + ' · ' + o.bpm + ' BPM',
+  },
+};
+let lang = localStorage.getItem('m2m-lang') === 'en' ? 'en' : 'zh';
+function t(key, ...args) {
+  const v = I18N[lang][key];
+  if (v == null) return key;
+  return typeof v === 'function' ? v(...args) : v;
+}
+
+// Static elements marked with data-i18n / data-i18n-html.
+// Dynamic text is re-rendered via setText(), which remembers the key + args.
+const _texts = {};
+function setText(id, key, ...args) {
+  _texts[id] = { key, args };
+  const el = $(id);
+  if (el) el.textContent = t(key, ...args);
+}
+function applyLang() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  $('langBtn').textContent = lang === 'zh' ? 'EN' : '中文';
+  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-html]').forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml); });
+  for (const [id, rec] of Object.entries(_texts)) {
+    const el = $(id);
+    if (el) el.textContent = t(rec.key, ...rec.args);
+  }
+  $('stAmb').title = lang === 'zh' ? '点一下开关等待音乐（录制时自动停）' : 'Tap to toggle ambience (stops while recording)';
+  $('durSel').title = lang === 'zh' ? '生成时长' : 'Track length';
+  $('recBtn').title = lang === 'zh' ? '点一下开始 / 再点一下结束' : 'Tap to start / tap again to stop';
+  if (state && state.plan) applyPlan(state.plan);
+  if (state && state.history.length) renderHistory();
+  if (boxReady()) renderEmotionButtons(true);
+}
+function boxReady() { const b = $('emotions'); return !!(b && b.dataset.ready); }
+$('langBtn').addEventListener('click', () => {
+  lang = lang === 'zh' ? 'en' : 'zh';
+  localStorage.setItem('m2m-lang', lang);
+  applyLang();
+});
+
 const EMO = {
-  HAPPY:     { zh: '开心', en: 'HAPPY',     color: '#f59e0b' },
-  SAD:       { zh: '难过', en: 'SAD',       color: '#3b82f6' },
-  ANGRY:     { zh: '生气', en: 'ANGRY',     color: '#ef4444' },
-  NEUTRAL:   { zh: '平静', en: 'NEUTRAL',   color: '#64748b' },
-  FEARFUL:   { zh: '紧张', en: 'FEARFUL',   color: '#8b5cf6' },
-  DISGUSTED: { zh: '厌恶', en: 'DISGUSTED', color: '#84cc16' },
-  SURPRISED: { zh: '惊讶', en: 'SURPRISED', color: '#ec4899' },
+  HAPPY:     { zh: '开心', en: 'Happy',     color: '#f59e0b' },
+  SAD:       { zh: '难过', en: 'Sad',       color: '#3b82f6' },
+  ANGRY:     { zh: '生气', en: 'Angry',     color: '#ef4444' },
+  NEUTRAL:   { zh: '平静', en: 'Neutral',   color: '#64748b' },
+  FEARFUL:   { zh: '紧张', en: 'Fearful',   color: '#8b5cf6' },
+  DISGUSTED: { zh: '厌恶', en: 'Disgusted', color: '#84cc16' },
+  SURPRISED: { zh: '惊讶', en: 'Surprised', color: '#ec4899' },
 };
 const EMO_ORDER = ['HAPPY', 'SAD', 'ANGRY', 'NEUTRAL', 'FEARFUL', 'DISGUSTED', 'SURPRISED'];
 
@@ -265,17 +367,16 @@ const state = {
   ambientForRec: false,  // paused temporarily for microphone capture
 };
 
-function setHint(t) { $('hint').textContent = t; }
+function setHint(key, ...args) { setText('hint', key, ...args); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ---------- waiting music (CC0 loop, no network) ---------- */
 const AMB_SRC = '/wait-music';
 const FADE_MS = 2000;
 
-function ambChip(text, playing) {
-  const c = $('stAmb');
-  c.textContent = text;
-  c.className = 'chip clickable' + (playing ? ' playing' : '');
+function ambChip(key, playing) {
+  setText('stAmb', key);
+  $('stAmb').className = 'chip clickable' + (playing ? ' playing' : '');
 }
 
 function ensureAmbient() {
@@ -284,7 +385,7 @@ function ensureAmbient() {
   if (!a.src) a.src = AMB_SRC;
   if (a.paused) {
     const p = a.play();
-    if (p && p.then) p.then(() => ambChip('环境音 · 播放中', true)).catch(() => ambChip('环境音 · 点我开启', false));
+    if (p && p.then) p.then(() => ambChip('ambPlaying', true)).catch(() => ambChip('ambClick', false));
   }
 }
 
@@ -293,9 +394,9 @@ function pauseAmbient(immediate) {
   if (a.paused) return;
   if (immediate) {           // recording: cut at once so the mic never picks it up
     a.pause(); a.currentTime = 0; a.volume = 1;
-    ambChip('环境音 · 录制中已停', false);
+    ambChip('ambRec', false);
   } else {
-    fadeVolume(a, a.volume, 0, 300, () => { a.pause(); a.volume = 1; ambChip('环境音 · 已暂停', false); });
+    fadeVolume(a, a.volume, 0, 300, () => { a.pause(); a.volume = 1; ambChip('ambPaused', false); });
   }
 }
 
@@ -321,10 +422,10 @@ async function handoff() {
   $('handoffBtn').disabled = true;
   amb.volume = 1;
   out.volume = 0;
-  try { await out.play(); } catch (e) { ambChip('环境音 · 播放失败', false); return; }
-  if (!amb.paused) fadeVolume(amb, 1, 0, FADE_MS, () => { amb.pause(); amb.volume = 1; ambChip('环境音 · 已淡出', false); });
+  try { await out.play(); } catch (e) { ambChip('ambFail', false); return; }
+  if (!amb.paused) fadeVolume(amb, 1, 0, FADE_MS, () => { amb.pause(); amb.volume = 1; ambChip('ambFaded', false); });
   fadeVolume(out, 0, 1, FADE_MS, () => { out.volume = 1; });
-  $('genLine').textContent = '环境音淡出 · 生成曲淡入（' + (FADE_MS / 1000).toFixed(1) + ' 秒交叉淡化）';
+  setText('genLine', 'crossfade', (FADE_MS / 1000).toFixed(1));
   $('handoffBtn').hidden = true;
 }
 $('handoffBtn').addEventListener('click', handoff);
@@ -335,13 +436,13 @@ async function loadStatus() {
     const r = await fetch('/api/status');
     const s = await r.json();
     state.status = s;
-    $('stSense').textContent = s.sensevoice_ready ? '语音模型 · 就绪' : '语音模型 · 缺失';
+    setText('stSense', s.sensevoice_ready ? 'senseReady' : 'senseMissing');
     $('stSense').className = 'chip ' + (s.sensevoice_ready ? 'ok' : 'bad');
-    $('stGen').textContent = s.generation_ready ? '生成引擎 · 就绪' : '生成引擎 · 未就绪';
+    setText('stGen', s.generation_ready ? 'genReady' : 'genMissing');
     $('stGen').className = 'chip ' + (s.generation_ready ? 'ok' : 'bad');
-    if (!s.sensevoice_ready) setHint('语音模型缺失：先运行 scripts/download_model.sh');
+    if (!s.sensevoice_ready) setHint('senseMissingHint');
   } catch (e) {
-    $('stSense').textContent = '服务未连接';
+    setText('stSense', 'svcOffline');
   }
 }
 
@@ -371,16 +472,16 @@ async function startRec() {
     state.t0 = Date.now();
     $('recBtn').classList.add('recording');
     $('result').hidden = true;
-    $('hint').textContent = '正在听… 再点一下结束';
+    setHint('listening');
     state.tick = setInterval(() => {
       const el = (Date.now() - state.t0) / 1000;
-      $('hint').textContent = '正在听… ' + el.toFixed(1) + ' 秒（再点一下结束）';
+      setHint('listeningSec', el);
       if (el >= 30) stopRec();
     }, 100);
   } catch (err) {
     state.ambientForRec = false;
     ensureAmbient();
-    setHint('无法使用麦克风：' + (err.message || err));
+    setHint('micFail', err.message || String(err));
   }
 }
 
@@ -389,7 +490,7 @@ function stopRec() {
   state.recording = false;
   clearInterval(state.tick);
   $('recBtn').classList.remove('recording');
-  setHint('识别中…');
+  setHint('recognizing');
   try { if (state.mr && state.mr.state !== 'inactive') state.mr.stop(); } catch (e) {}
 }
 
@@ -450,9 +551,9 @@ async function handleBlob(blob) {
   if (state.recording) stopRec();
   ensureAmbient();  // file upload path: loop starts on upload and keeps running
   try {
-    setHint('转换音频…');
+    setHint('converting');
     const wav = await toWav16k(blob);
-    setHint('识别情绪中…');
+    setHint('detecting');
     const fd = new FormData();
     fd.append('audio', wav, 'voice.wav');
     const r = await fetch('/api/analyze', { method: 'POST', body: fd });
@@ -463,19 +564,21 @@ async function handleBlob(blob) {
     const data = await r.json();
     showAnalysis(data);
   } catch (err) {
-    setHint('识别失败：' + (err.message || err));
+    setHint('detectFail', err.message || String(err));
   }
 }
 
 function showAnalysis(data) {
   $('result').hidden = false;
-  $('latency').textContent = Math.round(data.latency_ms) + ' ms 识别 · ' + Number(data.audio_seconds).toFixed(1) + ' 秒语音'
-    + (data.plan && data.plan.source === 'dimensions' ? ' · 连续 VAD' : '');
+  setText('latency', 'latency', {
+    ms: data.latency_ms, sec: data.audio_seconds,
+    cont: !!(data.plan && data.plan.source === 'dimensions'),
+  });
   $('genStatus').hidden = true;
   $('playerWrap').hidden = true;
   $('logTail').textContent = '';
   $('genBtn').disabled = false;
-  setHint('识别完成，可以生成音乐了');
+  setHint('detectDone');
   renderEmotionButtons();
   applyPlan(data.plan);
 }
@@ -496,16 +599,17 @@ function applyPlan(plan) {
   });
 }
 
-function renderEmotionButtons() {
+function renderEmotionButtons(force) {
   const box = $('emotions');
-  if (box.dataset.ready) return;
+  if (box.dataset.ready && !force) return;
+  box.innerHTML = '';
   box.dataset.ready = '1';
   for (const label of EMO_ORDER) {
     const e = EMO[label];
     const b = document.createElement('button');
     b.className = 'emo-btn';
     b.dataset.emo = label;
-    b.innerHTML = '<span class="d" style="background:' + e.color + '"></span>' + e.zh;
+    b.innerHTML = '<span class="d" style="background:' + e.color + '"></span>' + e[lang];
     b.addEventListener('click', async () => {
       try {
         const r = await fetch('/api/plan', {
@@ -513,10 +617,11 @@ function renderEmotionButtons() {
           body: JSON.stringify({ emotion: label, duration: Number($('durSel').value) }),
         });
         if (r.ok) applyPlan(await r.json());
-      } catch (er) { setHint('切换失败：' + (er.message || er)); }
+      } catch (er) { setHint('switchFail', er.message || String(er)); }
     });
     box.appendChild(b);
   }
+  if (state.plan) applyPlan(state.plan);
 }
 
 /* ---------- generate ---------- */
@@ -526,7 +631,7 @@ async function onGenerate() {
   if (!state.plan || state.busy) return;
   if (state.status && !state.status.generation_ready) {
     $('genStatus').hidden = false;
-    $('genLine').textContent = '生成引擎未就绪：在 ../ACE-Step-1.5 跑 uv sync（首次生成会自动下模型），完成后刷新本页。';
+    setText('genLine', 'genNotReady');
     return;
   }
   state.busy = true;
@@ -538,7 +643,7 @@ async function onGenerate() {
   ensureAmbient();                    // generation phase: loop keeps playing
   $('logTail').textContent = '';
   $('barFill').style.width = '6%';
-  $('genLine').textContent = '提交生成任务…';
+  setText('genLine', 'submitting');
   try {
     const r = await fetch('/api/generate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -552,13 +657,13 @@ async function onGenerate() {
       }),
     });
     if (!r.ok) {
-      const t = await r.json().catch(() => ({}));
-      throw new Error(t.detail || ('HTTP ' + r.status));
+      const d = await r.json().catch(() => ({}));
+      throw new Error(d.detail || ('HTTP ' + r.status));
     }
     const { job_id } = await r.json();
     await pollJob(job_id);
   } catch (err) {
-    $('genLine').textContent = '提交失败：' + (err.message || err);
+    setText('genLine', 'submitFail', err.message || String(err));
     state.busy = false;
     $('genBtn').disabled = false;
   }
@@ -575,7 +680,7 @@ async function pollJob(jobId) {
       j = await r.json();
     } catch (e) { continue; }
     const el = j.elapsed != null ? j.elapsed : Math.round((Date.now() - t0) / 1000);
-    $('genLine').textContent = '生成中… ' + el + ' 秒（首次会下载模型，慢一点）';
+    setText('genLine', 'generating', el);
     $('barFill').style.width = Math.min(92, 8 + el * 1.5) + '%';
     if (j.log && j.log.length) $('logTail').textContent = j.log.slice(-4).join('\n');
 
@@ -590,8 +695,7 @@ async function pollJob(jobId) {
       $('downloadLink').download = j.result.file;
       $('barFill').style.width = '100%';
       const ambientStillOn = !$('amb').paused;
-      $('genLine').textContent = '完成 · 用时 ' + el + ' 秒'
-        + (ambientStillOn ? ' · 环境音还在循环，点下方按钮切换' : '');
+      setText('genLine', 'done', { sec: el, ambient: ambientStillOn });
       $('handoffBtn').hidden = false;  // wait for the user, don't autoplay over the loop
       $('handoffBtn').disabled = false;
       $('genBtn').disabled = false;
@@ -600,7 +704,7 @@ async function pollJob(jobId) {
       return;
     }
     if (j.status === 'error') {
-      $('genLine').textContent = '生成失败：' + (j.error || '未知错误');
+      setText('genLine', 'genFail', j.error || t('genUnknown'));
       $('genBtn').disabled = false;
       state.busy = false;
       return;
@@ -610,24 +714,34 @@ async function pollJob(jobId) {
 
 /* ---------- history ---------- */
 function addHistory(emotion, url) {
-  const e = EMO[emotion] || EMO.NEUTRAL;
-  const row = document.createElement('div');
-  row.className = 'hitem';
-  const dot = document.createElement('span');
-  dot.className = 'dot'; dot.style.background = e.color;
-  const name = document.createElement('span');
-  name.textContent = e.zh + ' · ' + (state.plan ? state.plan.bpm + ' BPM' : '');
-  const audio = document.createElement('audio');
-  audio.controls = true; audio.src = url;
-  const when = document.createElement('span');
-  when.className = 'when';
-  when.textContent = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
-  row.append(dot, name, audio, when);
+  state.history.push({ emotion, url, when: new Date() });
+  renderHistory();
+}
+function renderHistory() {
   const box = $('history');
-  box.prepend(row);
-  $('historyWrap').hidden = false;
+  box.innerHTML = '';
+  for (const item of state.history.slice().reverse()) {
+    const e = EMO[item.emotion] || EMO.NEUTRAL;
+    const row = document.createElement('div');
+    row.className = 'hitem';
+    const dot = document.createElement('span');
+    dot.className = 'dot'; dot.style.background = e.color;
+    const name = document.createElement('span');
+    const bpm = state.plan ? state.plan.bpm : '';
+    name.textContent = t('historyItem', { name: e[lang], bpm });
+    const audio = document.createElement('audio');
+    audio.controls = true; audio.src = item.url;
+    const when = document.createElement('span');
+    when.className = 'when';
+    when.textContent = item.when.toLocaleTimeString(lang === 'zh' ? 'zh-CN' : 'en-US', { hour: '2-digit', minute: '2-digit' });
+    row.append(dot, name, audio, when);
+    box.appendChild(row);
+  }
+  $('historyWrap').hidden = state.history.length === 0;
 }
 
+applyLang();
+setText('stAmb', 'ambOn');
 loadStatus();
 </script>
 </body>
