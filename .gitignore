@@ -14,6 +14,7 @@ samples/_dl/
 desktop/node_modules/
 desktop/dist/
 desktop/project-root.json
+desktop/bundle/
 
 # waiting-music audition artifacts: only the one bundled loop is committed;
 # the other CC0 candidates and generated previews stay local (~80 MB).
